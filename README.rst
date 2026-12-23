@@ -196,6 +196,12 @@ documentation <https://sinr-embeddings.github.io/sinr/publications.html>`__.
 
 =======
 
+Seemantics - french game based on SINr embeddings
+============
+
+💡 **Semiolex : devinez les mots, éclairez les algorithmes**
+
+Jouez et participez à notre travail de recherche sur les embeddings interprétables : <https://semiolex.univ-lemans.fr/>
    
    
 .. |languages| image:: https://img.shields.io/github/languages/count/SINr-Embeddings/sinr

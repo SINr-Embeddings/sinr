@@ -141,3 +141,9 @@ dmypy.json
 # Pyre type checker
 .pyre/
 /notebooks/reuters
+
+# Temporary file of tests/data/make_sample.py
+tests/data/_oanc_sample_full.vrt
+
+# Benchmark inputs (built from a local corpus)
+benchmarks/.cache/
