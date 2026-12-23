@@ -1,0 +1,108 @@
+{
+  "label": "v1.5.0-dev",
+  "scale": "S",
+  "data": {
+    "vrt_mb": 36.7,
+    "sentences": 44770,
+    "tokens": 164661,
+    "vocabulary": 3780,
+    "pmi_edges": 187866,
+    "graph_nodes": 3780,
+    "communities": 195,
+    "corpus": "OANC",
+    "step": 20,
+    "min_freq": 10,
+    "window": 5,
+    "gamma": 2,
+    "sparsify_k": 50,
+    "dim_nnz_min": 20
+  },
+  "versions": {
+    "python": "3.11.18",
+    "machine": "x86_64",
+    "cpus": 8,
+    "sinr": "1.5.0",
+    "numpy": "1.26.4",
+    "scipy": "1.14.1",
+    "sklearn": "1.5.2",
+    "networkit": "11.0.1"
+  },
+  "date": "2026-12-23 17:00",
+  "stages": {
+    "extract_text": {
+      "seconds": 3.105,
+      "peak_mb": 158.2,
+      "runs": 3
+    },
+    "cooccurrence": {
+      "seconds": 0.053,
+      "peak_mb": 15.5,
+      "runs": 3
+    },
+    "pmi_filter": {
+      "seconds": 0.049,
+      "peak_mb": 41.3,
+      "runs": 3
+    },
+    "graph": {
+      "seconds": 0.066,
+      "peak_mb": 18.0,
+      "runs": 3
+    },
+    "louvain": {
+      "seconds": 0.018,
+      "peak_mb": 0.5,
+      "runs": 3
+    },
+    "nfm": {
+      "seconds": 0.4,
+      "peak_mb": 27.2,
+      "runs": 3
+    },
+    "build_vectors": {
+      "seconds": 0.001,
+      "peak_mb": 0.7,
+      "runs": 3
+    },
+    "most_similar": {
+      "seconds": 13.221,
+      "peak_mb": 10.9,
+      "runs": 3
+    },
+    "stereotypes": {
+      "seconds": 1.986,
+      "peak_mb": 0.4,
+      "runs": 3
+    },
+    "eval_similarity": {
+      "seconds": 0.358,
+      "peak_mb": 0.8,
+      "runs": 3
+    },
+    "sparsify": {
+      "seconds": 0.247,
+      "peak_mb": 2.7,
+      "runs": 3
+    },
+    "dim_filter": {
+      "seconds": 0.126,
+      "peak_mb": 11.2,
+      "runs": 3
+    },
+    "dist_ratio": {
+      "seconds": 0.514,
+      "peak_mb": 0.6,
+      "runs": 3
+    },
+    "transfer": {
+      "seconds": 0.387,
+      "peak_mb": 26.1,
+      "runs": 3
+    },
+    "varnn": {
+      "seconds": 61.563,
+      "peak_mb": 15.7,
+      "runs": 3
+    }
+  }
+}

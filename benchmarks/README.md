@@ -107,3 +107,35 @@ Machine: 8 CPUs, 15 GB RAM (Linux). Time / extra memory.
 - **Memory is dominated by `extract_text`** (3.5 GB for a 733 MB VRT, read entirely): it prevents a
   larger scale on this machine (streaming the VRT would fix it). Then come the transfer (1.1 GB, deep copy of the model) and
   the filtering of dimensions (853 MB, densification).
+
+## Comparing two versions
+
+`ab.py` runs the stages of two versions in turn (the order alternates between rounds), so that both
+run under the same machine load; `compare_outputs.py` computes the outputs of every stage with each
+version and compares them element by element.
+
+```bash
+python benchmarks/ab.py --old ../sinr-v1.4.2 --new . --scale M --rounds 2 --out ab_M.json
+PYTHONHASHSEED=0 PYTHONPATH=../sinr-v1.4.2 python benchmarks/compare_outputs.py dump --scale M --out old.pk
+PYTHONHASHSEED=0 PYTHONPATH=. python benchmarks/compare_outputs.py dump --scale M --out new.pk
+python benchmarks/compare_outputs.py diff old.pk new.pk
+```
+
+### 1.5.0-dev against v1.4.2 (same environment: Python 3.11, numpy 1.26, networkit 11.0.1)
+
+`results/ab_v1.4.2_vs_v1.5.0-dev_{S,M,L}.json`. The machine was loaded by another job during the
+measures: absolute times are higher than in the tables above, but both versions ran under the same
+load. Differences within about ±10 % on stages whose code did not change are noise.
+
+| Stage | M: v1.4.2 → 1.5.0-dev | L: v1.4.2 → 1.5.0-dev |
+|---|---|---|
+| cooccurrence | 2.16 s → 1.32 s (×1.64) | 3.53 s → 1.69 s (×2.09) |
+| transfer | 7.29 s → 7.08 s (×1.03) | 12.0 s → 10.5 s (×1.15) |
+| other stages | ×0.92 to ×1.25 (noise) | ×0.95 to ×1.21 (noise) |
+| total (without VarNN) | 4.3 min → 4.1 min | 6.0 min → 6.0 min |
+
+Outputs on S and M are bit-for-bit identical (co-occurrence, PMI, graph, Louvain, NR/NP,
+most_similar, stereotypes, evaluations, sparsify, dimension filter, VarNN on S), except the
+transferred vectors on M: 492 values (0.022 %) differ because of the fix of #147. With the latest
+dependencies (numpy 2.5, networkit 11.3), sparsify and stereotypes only differ by items tied at the
+boundary of a top-k (numpy 2.x breaks ties differently in argpartition).
