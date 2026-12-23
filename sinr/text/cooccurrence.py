@@ -87,7 +87,7 @@ class Cooccurrence(object):
     """Class for constructing a cooccurrence matrix
     from a corpus.
     
-    A dictionnary mapping the vocabulary of the corpus in lexicographic order
+    A dictionary mapping the vocabulary of the corpus in lexicographic order
     will be constructed as well as the cooccurrence matrix.
 
 

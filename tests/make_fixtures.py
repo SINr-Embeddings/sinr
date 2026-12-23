@@ -23,7 +23,6 @@ from pathlib import Path
 import networkit as nk
 import numpy as np
 import scipy
-import scipy.sparse as sp
 import sklearn
 
 import sinr

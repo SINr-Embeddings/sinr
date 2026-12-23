@@ -9,7 +9,7 @@ plt = LazyModule("matplotlib.pyplot", "viz")
 class Diachronic:
     def __init__(self, model1, model2):
         """
-        Analyzer for computing semantic changes between two transfered and aligned SINrVectors models.
+        Analyzer for computing semantic changes between two transferred and aligned SINrVectors models.
         :param model1: SINrVectors model at time t1
         :param model2: SINrVectors model at time t2
         """

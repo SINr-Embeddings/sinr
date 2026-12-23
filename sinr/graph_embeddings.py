@@ -1,16 +1,15 @@
 import pickle as pk
 
-from networkit import Graph, components, community, setNumberOfThreads, getCurrentNumberOfThreads, getMaxNumberOfThreads, Partition
+from networkit import Graph, components, community, setNumberOfThreads, getMaxNumberOfThreads, Partition
 import networkit.graphtools as nkg
 from numpy import argpartition, argsort, asarray, where, nonzero, concatenate, repeat, mean, nanmax, int64, shape, delete, nanmean
 from sklearn.neighbors import NearestNeighbors
 from scipy import spatial
 from scipy.sparse import csr_matrix
 import sklearn.preprocessing as skp
-from tqdm.auto import tqdm
 from random import randint
 from functools import partialmethod
-from math import ceil
+from math import ceil, isnan
 import time
 import os
 from itertools import combinations
@@ -208,7 +207,7 @@ class SINr(object):
         wrd_to_idx : dict
             A matching between a vocabulary and ids. Useful for text. Otherwise, the vocabulary and the ids are the same
         n_jobs : int, optional
-            Number of jobs that should be runned. The default is -1, all available threads
+            Number of jobs that should be run. The default is -1, all available threads
 
         Returns
         -------
@@ -388,9 +387,9 @@ def _ensure_nodes(graph, ids):
             graph.addNodes(nid - graph.upperNodeIdBound() + 1)
 
 def _flip_keys_values(dictionary):
-    """Flip keys and values in a dictionnary.
+    """Flip keys and values in a dictionary.
 
-    :param dictionary: The dictionnary to invert
+    :param dictionary: The dictionary to invert
 
     """
     return dict((v, k) for k, v in dictionary.items())
@@ -431,10 +430,10 @@ def get_compact_lgcc(graph, word_to_idx):
     :param graph: The input graph
     :type graph: networkit graph
     :param word_to_idx: The words mapped to their initial ids
-    :type word_to_idx: dictionnary
+    :type word_to_idx: dictionary
     
-    :returns: The new graph and dictionnary of words
-    :rtype: networkit graph, dictionnary
+    :returns: The new graph and dictionary of words
+    :rtype: networkit graph, dictionary
     
     """
     
@@ -690,7 +689,7 @@ class InterpretableDimension:
         self.interpreters = self.interpreters[:topk]
 
     def with_value(self):
-        """Seeting the value to True
+        """Setting the value to True
 
         :return: the self object
         :rtype: InterpretableDimension
@@ -726,7 +725,7 @@ class SINrVectors(object):
 
     def __init__(self, name, n_jobs=-1, n_neighbors=20):
         """
-        Initializing `SINr` vectors objets
+        Initializing `SINr` vectors objects
         :param name: name of the model
         :type name: str
         :param n_jobs: number of jobs to use (k-nearest neighbors to obtain most similar words or nodes), defaluts to -1
@@ -959,8 +958,6 @@ class SINrVectors(object):
         :returns: the value for a given vector on a given dimension
 
         """
-        index = self._get_index(obj)
-        vector = self._get_vector(index, row=True)
         dict_in_dim = InterpretableDimension(dim_index,"descriptors").with_value().get_dict()
         value = dict_in_dim["value"]
         return value
@@ -1052,19 +1049,19 @@ class SINrVectors(object):
         for i_row in tqdm(range(m_shape[0]), desc="vectors to sparsify"):  
     
             if(i_row == 0):
-                # datas/indices of the first line
+                # data/indices of the first line
                 data_row = self.vectors.data[ 0 : self.vectors.indptr[1] - self.vectors.indptr[0]]
                 indices_row = self.vectors.indices[ 0 : self.vectors.indptr[1] - self.vectors.indptr[0]]
             else :
-                # datas/indices of a line : data/indices[indptr[line] - indptr[0] : indptr[next_line] - indptr[0]]
+                # data/indices of a line : data/indices[indptr[line] - indptr[0] : indptr[next_line] - indptr[0]]
                 data_row = self.vectors.data[self.vectors.indptr[i_row] - self.vectors.indptr[0] : 
                                             self.vectors.indptr[i_row + 1] - self.vectors.indptr[0]]
                 indices_row = self.vectors.indices[self.vectors.indptr[i_row] - self.vectors.indptr[0] : 
                                                     self.vectors.indptr[i_row + 1] - self.vectors.indptr[0]]
                 
-            # datas are sorted if the number of activated dimensions is more than k
+            # data are sorted if the number of activated dimensions is more than k
             # we save the top k dimensions 
-            # if there is less than k datas for the line, we keep all the datas
+            # if there is less than k data for the line, we keep all the data
             if(k < len(data_row)):
                 ind_sort = argsort(data_row)
                 
@@ -1213,7 +1210,7 @@ class SINrVectors(object):
         sim = sim_mean_all_dim
         seuil = 0
 
-        while(sim > sim_mean_all_dim - diff_tol and seuil + step <= max_nnz and sim != float('nan')):
+        while(sim > sim_mean_all_dim - diff_tol and seuil + step <= max_nnz and not isnan(sim)):
             seuil += step
 
             vec_seuil = SINrVectors(name_tmp)
@@ -1520,7 +1517,6 @@ class SINrVectors(object):
             raise NoInterpretabilityException
         index = self._get_index(obj)
         highest_dims = self._get_topk(index, topk_dim, row=True)
-        vector = self._get_vector(index, row=True)
         highest_dims = [self.get_dimension_descriptors_idx(idx, topk_val).with_value().get_dict() for idx in
                         highest_dims]
         return highest_dims
@@ -1577,7 +1573,6 @@ class SINrVectors(object):
         index = self._get_index(obj)
         # get the topk dimensions for this word
         highest_dims = self._get_topk(index, topk_dim, row=True)
-        vector = self._get_vector(index, row=True)
         highest_dims = [self.get_dimension_stereotypes_idx(idx, topk_val).with_value().get_dict() for idx in
                         highest_dims]
         return highest_dims

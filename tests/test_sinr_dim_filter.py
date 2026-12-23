@@ -3,12 +3,10 @@
 python -m sinr.tests.test_sinr_dim_filter
 """
 
-import pytest
 import unittest
 
 import numpy as np
 import sinr.graph_embeddings as ge
-from scipy.sparse import csr_matrix
 import networkit as nk
 
 

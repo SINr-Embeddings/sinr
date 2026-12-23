@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 from .logger import logger
 import pickle as pk
-import networkit as nk
 from scipy.sparse import coo_matrix, csr_matrix
 
 def load_pkl_text(mat_path):

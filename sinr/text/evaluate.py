@@ -2,7 +2,6 @@ import shutil
 import zipfile
 import numpy as np
 from numpy.linalg import norm
-import scipy
 from scipy import stats
 from sklearn.datasets._base import Bunch
 import sklearn.metrics as metrics
@@ -14,10 +13,8 @@ import time
 import json
 from sklearn.decomposition import PCA
 from sklearn.metrics.pairwise import cosine_similarity
-import itertools
 from pathlib import Path
 
-import sinr.graph_embeddings as ge
 from joblib import Parallel, delayed
 
 from .._optional import LazyModule
@@ -130,34 +127,20 @@ def fetch_SimLex(which="665"):
     
     """
     
-    file_name = 'dataset' + str(round(time.time()*1000)) + '.txt'
-    
-    file = open(file_name,'wb')
-    
-    # Nouns
-    if which=="665":
-        with urllib.request.urlopen('https://raw.githubusercontent.com/jjlastra/HESML/master/HESML_Library/WN_Datasets/SimLex665_dataset.csv') as response:
-            file.write(response.read())
-    
-    # Adjectives, nouns and verbs
-    elif which=="999":
-        with urllib.request.urlopen('https://raw.githubusercontent.com/jjlastra/HESML/master/HESML_Library/WN_Datasets/SimLex999_dataset.csv') as response:
-            file.write(response.read())
-    
-    # Verbs
-    elif which=="222":
-        with urllib.request.urlopen('https://raw.githubusercontent.com/jjlastra/HESML/master/HESML_Library/WN_Datasets/SimLex222_verbs_dataset.csv') as response:
-            file.write(response.read())
-    
-    # Adjectives
-    elif which=="111":
-        with urllib.request.urlopen('https://raw.githubusercontent.com/jjlastra/HESML/master/HESML_Library/WN_Datasets/SimLex111_adjectives_dataset.csv') as response:
-            file.write(response.read())
+    urls = {
+        "665": "SimLex665_dataset.csv",  # Nouns
+        "999": "SimLex999_dataset.csv",  # Adjectives, nouns and verbs
+        "222": "SimLex222_verbs_dataset.csv",  # Verbs
+        "111": "SimLex111_adjectives_dataset.csv",  # Adjectives
+    }
+    if str(which) not in urls:
+        raise ValueError(f"Not recognised which parameter: {which!r}, expected one of {sorted(urls)}")
 
-    else:
-        RuntimeError("Not recognised which parameter")
-        
-    file.close()
+    file_name = 'dataset' + str(round(time.time()*1000)) + '.txt'
+    with open(file_name, 'wb') as file, urllib.request.urlopen(
+            'https://raw.githubusercontent.com/jjlastra/HESML/master/HESML_Library/WN_Datasets/' + urls[str(which)]
+    ) as response:
+        file.write(response.read())
     
     data = pd.read_csv(file_name, header=None, sep=";")
     
@@ -279,7 +262,7 @@ def fetch_analogy(langage):
         print(f"Text file processing complete: file created -> {data}")
 
     try:
-        data_df = pd.read_csv(data, sep='\s+', header=None, names=['A', 'B', 'C', 'D'])
+        data_df = pd.read_csv(data, sep=r'\s+', header=None, names=['A', 'B', 'C', 'D'])
     except Exception as e:
         raise RuntimeError(f"Error reading the merged file: {e}")
 
@@ -645,10 +628,10 @@ def plot_category_error_rates(sinr_vec, file_path, best_predicted_word_k, ks):
 
     for k_val in ks:
         cat_results = eval_analogy_by_category_k(sinr_vec, file_path, best_predicted_word_k, k=k_val)
-        for cat, metrics in cat_results.items():
+        for cat, cat_metrics in cat_results.items():
             if cat not in category_error_rates:
                 category_error_rates[cat] = []
-            category_error_rates[cat].append(metrics['error_rate'] * 100)
+            category_error_rates[cat].append(cat_metrics['error_rate'] * 100)
 
     categories = list(category_error_rates.keys())
     n_categories = len(categories)
@@ -725,7 +708,7 @@ def eval_similarity(sinr_vec, dataset, print_missing=True):
     if print_missing == True:
         print(str(len(missing_words)) + ' missing words')
     
-    return scipy.stats.spearmanr(cosine_sim, scores).correlation
+    return stats.spearmanr(cosine_sim, scores).correlation
 
 def project_vector(v,u):
     normalize_u = normalize_vector(u)
@@ -803,10 +786,6 @@ def compute_indirect_bias_sinr(sinr_vec, word1, word2, direction):
 
     vector1 = normalize_vector(sinr_vec.get_my_vector(word1))
     vector2 = normalize_vector(sinr_vec.get_my_vector(word2))
-
-
-    gender_component1 = np.dot(vector1, direction) * direction
-    gender_component2 = np.dot(vector2, direction) * direction
 
 
     orthogonal_vector1 = reject_vector(vector1, direction)
@@ -1038,7 +1017,7 @@ def dist_ratio_dim(sinr_vec, dim, union=None, prctbot=50, prcttop=10, nbtopk=5, 
             return 0
         return intra / inter
 
-def vectorizer(sinr_vec, X, y=[]):
+def vectorizer(sinr_vec, X, y=None):
     """Vectorize preprocessed documents to sinr embeddings
     
     :param sinr_vec: SINrVectors object
@@ -1050,7 +1029,8 @@ def vectorizer(sinr_vec, X, y=[]):
     
     :returns: list of vectors
     """
-    
+    if y is None:
+        y = []
     if len(y) > 0 and len(X) != len(y):
         raise ValueError("X and y must be the same size")
     
@@ -1091,7 +1071,7 @@ def clf_fit(X_train, y_train, clf=None):
     clf.fit(X_train, y_train)
     return clf
 
-def clf_score(clf, X_test, y_test, scoring='accuracy', params={}):
+def clf_score(clf, X_test, y_test, scoring='accuracy', params=None):
     """Evaluate classification on given test data.
     :param clf: classifier
     :type clf: classifier (ex.: xgboost.XGBClassifier, sklearn.svm.SVC)
@@ -1109,11 +1089,11 @@ def clf_score(clf, X_test, y_test, scoring='accuracy', params={}):
     """
     score = getattr(metrics, scoring+'_score')
     y_pred = clf.predict(X_test)
-    return score(y_test, y_pred, **params)
+    return score(y_test, y_pred, **(params or {}))
 
 def clf_xgb_interpretability(sinr_vec, xgb, interpreter,topk_dim=10, topk=5, importance_type='gain'):
     """Interpretability of main dimensions used by the xgboost classifier
-    :param sinr_vec: SINrVectors object from which datas were vectorized
+    :param sinr_vec: SINrVectors object from which data were vectorized
     :type sinr_vec: SINrVectors
     :param xgb: fitted xgboost classifier
     :type xgb: xgboost.XGBClassifier

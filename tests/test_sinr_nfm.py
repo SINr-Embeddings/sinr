@@ -5,7 +5,6 @@
 python -m sinr.tests.test_sinr_nfm
 """
 
-import pytest
 import unittest
 
 from sinr import nfm

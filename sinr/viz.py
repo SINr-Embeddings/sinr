@@ -24,7 +24,6 @@ class SINrViz:
             print("No objects passed as parameters")
             return
         else:
-            args = args
             dims = set()
             data = []
             for idx in args:

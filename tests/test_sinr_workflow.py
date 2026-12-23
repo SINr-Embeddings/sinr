@@ -5,7 +5,6 @@
 python -m sinr.tests.test_sinr_workflow
 """
 
-import pytest
 import unittest
 
 from sinr import graph_embeddings
@@ -13,7 +12,7 @@ from sinr.text.cooccurrence import Cooccurrence
 from sinr.text.pmi import pmi_filter
 
 from sinr.graph_embeddings import NoCommunityDetectedException, NoEmbeddingExtractedException
-from scipy.sparse import csr_matrix, coo_matrix
+from scipy.sparse import csr_matrix
 import networkit as nk
 
 from sklearn.metrics import rand_score
