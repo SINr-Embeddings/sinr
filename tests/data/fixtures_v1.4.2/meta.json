@@ -1,0 +1,25 @@
+{
+  "sinr": "v1.4.2",
+  "networkit": "11.0.1",
+  "numpy": "1.26.4",
+  "scipy": "1.14.1",
+  "sklearn": "1.5.2",
+  "python": "3.11.18",
+  "params": {
+    "min_freq": 5,
+    "small_min_freq": 8,
+    "windows": [
+      2,
+      5
+    ],
+    "graph_window": 5,
+    "gamma": 2,
+    "seed": 42,
+    "n_neighbors": 21,
+    "sparsify_k": 10,
+    "dim_nnz_min": 5,
+    "n_query_words": 20,
+    "n_query_dims": 10
+  },
+  "n_communities": 304
+}
