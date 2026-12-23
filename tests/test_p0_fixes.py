@@ -1,4 +1,4 @@
-"""Tests of the P0 fixes: #146 (SINr.run)."""
+"""Tests of the P0 fixes: #146 (SINr.run) and #147 (matching of communities, transfer determinism)."""
 import json
 import os
 import subprocess
@@ -43,3 +43,68 @@ def test_run_equals_detect_then_extract():
     assert a.get_communities().getVector() == b.get_communities().getVector()
     assert (a.get_nr() != b.get_nr()).nnz == 0
 
+
+# ---------------------------------------------------------------- #147: matching
+def toy_vectors(vocab, communities):
+    v = ge.SINrVectors("toy")
+    v.set_vocabulary(vocab)
+    v.communities_sets = [set(vocab.index(w) for w in com) for com in communities]
+    return v
+
+
+def test_matching_unmatched_source_does_not_overwrite_last_target():
+    # The last source community has no counterpart: v1.4.2 wrote its index into tgt_to_src[-1]
+    src = toy_vectors(list("abcde"), [{"a", "b"}, {"d", "e"}, {"c"}])
+    tgt = toy_vectors(list("abd"), [{"a", "b"}, {"d"}])
+    src_to_tgt, tgt_to_src = src.get_matching_communities(tgt)
+    assert src_to_tgt == [0, 1, -1]
+    assert tgt_to_src == [0, 1]
+
+
+def test_matching_unmatched_target():
+    src = toy_vectors(list("ab"), [{"a"}, {"b"}])
+    tgt = toy_vectors(list("abz"), [{"a"}, {"z"}, {"b"}])
+    assert src.get_matching_communities(tgt) == ([0, 2], [0, -1, 1])
+
+
+def test_matching_largest_overlap_then_lowest_index():
+    src = toy_vectors(list("abcdef"), [{"a", "b", "c", "d"}, {"e", "f"}])
+    # src 0 shares 1 word with tgt 0 and 3 words with tgt 1; tgt 2 shares 1 word with each source (tie)
+    tgt = toy_vectors(list("abcdef"), [{"a"}, {"b", "c", "d"}, {"e"}, {"f"}])
+    src_to_tgt, tgt_to_src = src.get_matching_communities(tgt)
+    assert src_to_tgt == [1, 2]
+    assert tgt_to_src == [0, 0, 1, 1]
+
+
+# ---------------------------------------------------------------- #147: determinism of the transfer
+SCRIPT = """
+import json, numpy as np
+import sinr.graph_embeddings as ge
+from tests.make_fixtures import PARAMS, build_sinr, cooc_pmi, corpus_sentences
+from tests.test_regression import FIX, load_csr, make_partition
+import logging; logging.disable(logging.CRITICAL)
+_, small = corpus_sentences()
+dictionary = json.loads((FIX / "cooc_dictionary.json").read_text())
+model = build_sinr(load_csr("cooc_w5_pmi.npz").tocoo(), dictionary)
+model.extract_embeddings(make_partition(np.load(FIX / "partition.npy")))
+big = ge.InterpretableWordsModelBuilder(model, "big", n_jobs=1, n_neighbors=5).build()
+d, m = cooc_pmi(small, PARAMS["graph_window"])
+s = build_sinr(m, d)
+s._transfert_communities_labels(big.get_communities_as_labels_sets())
+partition = s.get_communities().getVector()
+t = big.transfert_sinr(build_sinr(m, d), n_neighbors=5, n_jobs=1).vectors.tocoo()
+print("@@" + json.dumps([list(partition), t.row.tolist(), t.col.tolist(), np.round(t.data, 12).tolist()]))
+"""
+
+
+@pytest.mark.skipif(not (ROOT / "tests" / "data" / "fixtures_v1.4.2").exists(), reason="fixtures not generated")
+def test_transfer_is_identical_across_processes():
+    """In v1.4.2 the community ids of the transferred partition changed with PYTHONHASHSEED."""
+    outs = []
+    for seed in ("1", "2"):
+        env = dict(os.environ, PYTHONHASHSEED=seed, PYTHONPATH=str(ROOT))
+        proc = subprocess.run([sys.executable, "-c", SCRIPT], capture_output=True, text=True, env=env, cwd=ROOT,
+                              timeout=600)
+        assert proc.returncode == 0, proc.stderr[-2000:]
+        outs.append(next(line for line in proc.stdout.splitlines() if line.startswith("@@")))
+    assert outs[0] == outs[1]
