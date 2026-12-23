@@ -1,8 +1,76 @@
-=======
-History
-=======
+# History
 
-0.1.0 (2022-02-08)
-------------------
+## 1.5.0 (unreleased)
 
-* First release on PyPI.
+SINr becomes a pure Python package: no compiler is needed anymore, and `pip install sinr` works on Linux, macOS and
+Windows with Python 3.10 to 3.13.
+
+### Upgrading from 1.4.x
+
+- **Python 3.10 or later** and **networkit 11.0 or later** are required (Python 3.9 and networkit 9 are no longer
+  supported).
+- **The optional features have their own extras.** `pip install sinr` installs the core (graph, co-occurrence,
+  PMI, embeddings, interpretability). Add the extras you need:
+
+  | Extra | For | Installs |
+  |---|---|---|
+  | `text` | `sinr.text.preprocess` | spaCy (the language model is still downloaded with `python -m spacy download`) |
+  | `eval` | classification and dataset helpers of `sinr.text.evaluate` | pandas, xgboost |
+  | `viz` | `sinr.viz`, plots of `sinr.text.evaluate` and `sinr.text.diachrony` | matplotlib |
+  | `all` | everything above | |
+
+  Using a feature without its extra raises an `ImportError` that names the extra to install, e.g.
+  `pip install "sinr[text]"`.
+- **The community transfer gives different results** where 1.4.x was wrong (#147, see Fixed below):
+  `transfert_sinr` and the embeddings trained from transferred communities may change. On a sample of OANC,
+  0.022 % of the values of the transferred model change; all other outputs are identical to 1.4.2.
+- `fetch_SimLex` raises `ValueError` on an unknown dataset name (it failed later with an unrelated error).
+- `clf_fit` creates a new `xgboost.XGBClassifier` at each call when no classifier is given (the default was created
+  once, at import time).
+
+### Fixed
+
+- `SINr.run()` passed the graph as the `gamma` parameter of Louvain: it now detects communities with the given
+  `gamma` and returns the model (#146).
+- Community transfer (`get_matching_communities`, `transfert_sinr`): the matching between the communities of two
+  models iterated over unordered sets, so that a community could be projected on a wrong one, and the numbering of
+  the transferred communities depended on the run. It now uses a contingency table and is deterministic (#147).
+- With networkit 11.1 or later, the graph built from a co-occurrence matrix missed nodes, which broke the pipeline
+  with `ValueError: matmul: dimension mismatch` (#149).
+- On Windows, corpora, evaluation datasets and word2vec files were read with the system encoding instead of UTF-8,
+  so that `extract_text` failed on UTF-8 corpora (#160).
+- Bugs found by static analysis (#155): an error that was never raised in `fetch_SimLex`, a comparison with NaN that
+  was always true in `dim_nnz_thresholds`, mutable default arguments in `vectorizer`, `clf_score` and
+  `extract_text`, an invalid escape sequence in `fetch_analogy`.
+
+### Performance
+
+Measured on a sample of OANC, compared with 1.4.2 (see `benchmarks/README.md`):
+
+- Co-occurrence matrix: 1.6 to 2.1 times faster, in NumPy instead of Cython (#148).
+- Installation in a new virtual environment: 8 s and 345 MB for the core instead of 40 s and 1.5 GB, with no
+  compilation (#150).
+- `import sinr.graph_embeddings`: 0.72 s instead of 1.19 s, as optional dependencies are imported on first use.
+
+### Known issues
+
+- With numpy 2.x, top-k selections (`sparsify`, descriptors, stereotypes, `DistRatio`) may break ties between equal
+  values differently from numpy 1.x. The selected values are the same, but the selected dimensions or words may
+  differ when values are tied.
+
+### Development
+
+- Packaging with `pyproject.toml` (PEP 621, hatchling); `requirements.txt`, `build.py` and the Cython module are
+  removed (#148, #150).
+- Releases are published by GitHub Actions with PyPI trusted publishing (#150).
+- Non-regression tests against the outputs of 1.4.2, and a benchmark suite to compare two versions (#145).
+- CI on Linux, macOS and Windows, with the minimal versions of the dependencies, and linters (ruff, codespell) with
+  pre-commit (#156).
+
+## Earlier versions
+
+See the [GitHub releases](https://github.com/SINr-Embeddings/sinr/releases) for 1.4.2 and earlier versions.
+
+## 0.1.0 (2022-02-08)
+
+- First release on PyPI.

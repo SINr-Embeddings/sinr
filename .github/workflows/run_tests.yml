@@ -26,6 +26,11 @@ jobs:
         with:
           python-version: "3.12"
       - uses: pre-commit/action@v3.0.1  # ruff, codespell and file checks, see .pre-commit-config.yaml
+      - name: Check the package builds and its README renders on PyPI
+        run: |
+          python -m pip install build twine
+          python -m build
+          twine check --strict dist/*
 
   tests:
     name: tests (${{ matrix.os }}, Python ${{ matrix.python-version }})

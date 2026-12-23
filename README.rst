@@ -196,7 +196,7 @@ documentation <https://sinr-embeddings.github.io/sinr/publications.html>`__.
 =======
 
 Seemantics - french game based on SINr embeddings
-============
+=================================================
 
 💡 **Semiolex : devinez les mots, éclairez les algorithmes**
 
