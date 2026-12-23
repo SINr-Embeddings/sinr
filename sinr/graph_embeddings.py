@@ -417,11 +417,13 @@ def get_graph_from_matrix(matrix):
     :type matrix: scipy.sparse.coo_matrix
 
     """
-    graph = Graph(weighted=True)
+    # One node per row of the matrix, created upfront: since networkit 11.1, addEdge(addMissing=True) only
+    # creates the two endpoints, and leaves the ids in between as non-existing nodes.
+    graph = Graph(matrix.shape[0], weighted=True)
     rows, cols = matrix.row, matrix.col
     weights = matrix.data
     for row, col, weight in zip(rows, cols, weights):
-        graph.addEdge(u=row, v=col, w=weight, addMissing=True)
+        graph.addEdge(u=row, v=col, w=weight)
     return graph
 
 def get_compact_lgcc(graph, word_to_idx):
