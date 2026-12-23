@@ -57,33 +57,34 @@ If you are proposing a feature:
 Get Started!
 ------------
 
-Ready to contribute? Here's how to set up `sinr_embeddings` for local development.
+Ready to contribute? Here's how to set up `sinr` for local development.
 
-1. Fork the `sinr_embeddings` repo on GitHub.
+1. Fork the `sinr` repo on GitHub.
 2. Clone your fork locally::
 
-    $ git clone git@github.com:your_name_here/sinr_embeddings.git
+    $ git clone git@github.com:your_name_here/sinr.git
 
-3. Install your local copy into a virtualenv. Assuming you have virtualenvwrapper installed, this is how you set up your fork for local development::
+3. Install your local copy in editable mode, in a virtual environment, with all the optional dependencies
+   and the development tools (Python 3.10 or later)::
 
-    $ mkvirtualenv sinr_embeddings
-    $ cd sinr_embeddings/
-    $ python setup.py develop
+    $ cd sinr/
+    $ python -m venv .venv && source .venv/bin/activate
+    $ pip install -e ".[all,dev]"
+    $ python -m spacy download en_core_web_sm  # only for the preprocessing tests
+    $ pip install pre-commit && pre-commit install
 
-4. Create a branch for local development::
+   ``pre-commit install`` runs ruff (bug-finding rules) and codespell on the files of each commit.
 
-    $ git checkout -b name-of-your-bugfix-or-feature
+4. Create a branch from ``dev`` for local development::
+
+    $ git checkout -b name-of-your-bugfix-or-feature dev
 
    Now you can make your changes locally.
 
-5. When you're done making changes, check that your changes pass flake8 and the
-   tests, including testing other Python versions with tox::
+5. When you're done making changes, check that your changes pass the linters and the tests::
 
-    $ flake8 sinr_embeddings tests
-    $ python setup.py test or pytest
-    $ tox
-
-   To get flake8 and tox, just pip install them into your virtualenv.
+    $ pre-commit run --all-files
+    $ pytest -m "not network"   # add tests that download data with: pytest
 
 6. Commit your changes and push your branch to GitHub::
 
@@ -91,7 +92,7 @@ Ready to contribute? Here's how to set up `sinr_embeddings` for local developmen
     $ git commit -m "Your detailed description of your changes."
     $ git push origin name-of-your-bugfix-or-feature
 
-7. Submit a pull request through the GitHub website.
+7. Submit a pull request to the ``dev`` branch through the GitHub website.
 
 Pull Request Guidelines
 -----------------------
@@ -102,18 +103,20 @@ Before you submit a pull request, check that it meets these guidelines:
 2. If the pull request adds functionality, the docs should be updated. Put
    your new functionality into a function with a docstring, and add the
    feature to the list in README.rst.
-3. The pull request should work for Python 3.5, 3.6, 3.7 and 3.8, and for PyPy. Check
-   https://travis-ci.com/thibault.prouteau/sinr_embeddings/pull_requests
-   and make sure that the tests pass for all supported Python versions.
+3. The continuous integration must pass: linters, tests on Linux, macOS and Windows for Python 3.10 to 3.13,
+   and tests with the minimal versions of the dependencies declared in ``pyproject.toml``.
+4. If the outputs of SINr change on purpose, update the frozen references of ``tests/data``
+   (see ``tests/data/README.md``) and explain why in the pull request.
 
 Tips
 ----
 
 To run a subset of tests::
 
+    $ pytest tests/test_sinr_workflow.py
+    $ pytest tests/test_regression.py -k transfer
 
-    $ python -m sinr.tests.test_sinr_workflow
-    $ python -m sinr.tests.test_sinr_nfm
+To compare the speed and the outputs of two versions, see ``benchmarks/README.md``.
 
 Deploying
 ---------

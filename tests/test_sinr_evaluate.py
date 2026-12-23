@@ -3,12 +3,13 @@
 python -m sinr.tests.test_sinr_evaluate
 """
 
-import pytest
 import unittest
+
+import pytest
 import numpy as np
 
 import sinr.graph_embeddings as ge
-from sinr.text.evaluate import fetch_data_MEN, fetch_data_WS353, eval_similarity, similarity_MEN_WS353_SCWS, vectorizer, clf_fit, clf_score, compute_analogy_normalized, compute_analogy_sparse_normalized, compute_analogy_value_zero, compute_direct_bias_sinr, compute_indirect_bias_sinr, project_vector, reject_vector, identify_gender_direction_sinr, eval_analogy_k, best_predicted_word_k, varnn
+from sinr.text.evaluate import fetch_data_MEN, eval_similarity, similarity_MEN_WS353_SCWS, vectorizer, clf_fit, clf_score, compute_analogy_normalized, compute_analogy_sparse_normalized, compute_analogy_value_zero, compute_direct_bias_sinr, compute_indirect_bias_sinr, project_vector, reject_vector, identify_gender_direction_sinr, eval_analogy_k, best_predicted_word_k, varnn
 
 import urllib.request
 import os
@@ -17,6 +18,7 @@ import tempfile
 from scipy.sparse import csr_matrix
 
 
+@pytest.mark.network  # downloads a model and evaluation datasets
 class TestSinr_embeddings(unittest.TestCase):
     """Tests for `graph_embeddings` package."""
 
@@ -36,7 +38,7 @@ class TestSinr_embeddings(unittest.TestCase):
         vectors.load('oanc.pk')
         self.vectors = vectors
         
-        # datas for classification 
+        # data for classification 
         X_train = [['goodbye', 'please', 'love'],[],['no', 'yes', 'friend', 'family', 'happy'],['a', 'the'],['beautiful','small','a']]
         y_train = [0,0,1,0,1]
         X_test = [['goodbye', 'family', 'friend'],['beautiful', 'small'],['please','happy','love']]
@@ -116,7 +118,6 @@ class TestAnalogyFunctions(unittest.TestCase):
         word_a = "dog"
         word_b = "queen"
         word_c = "man"
-        expected = None
 
         result = compute_analogy_normalized(self.sinr_vec, word_a, word_b, word_c)
 
