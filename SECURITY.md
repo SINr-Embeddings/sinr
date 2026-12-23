@@ -11,6 +11,6 @@
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+If you discover a security vulnerability, please report it responsibly using a private channel.
 
-Report a vulnerability by sending an email to adrift_curvy_6f@icloud.com or by opening an issue.
+Report a vulnerability by using the GitHub Security Advisories private reporting feature for this repository or by sending an email to security@example.org. Please do not open a public issue for security-sensitive reports.
