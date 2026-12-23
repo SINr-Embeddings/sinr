@@ -99,16 +99,24 @@ class SINr(object):
         logger.info("Finished building graph.")
         return cls(graph, out_of_LgCC, word_to_idx)
 
-    def run(self, algo=None):
+    def run(self, gamma=1, algo=None, inspect=True, par="balanced"):
         """Runs the training of the embedding, i.e. community detection + vectors extraction
 
-        :param algo: Community detection algorithm. The default, None allorws to run a Louvain algorithm
+        :param gamma: Resolution of the default Louvain algorithm (ignored if `algo` is given). The greater it is, the smaller the communities. The default is 1.
+        :type gamma: int, optional
+        :param algo: Community detection algorithm. The default, None allows to run a Louvain algorithm
         :type algo: networkit.algo.community, optional
+        :param inspect: Whether or not one wants to get insight about the communities extracted. The default is True.
+        :type inspect: boolean, optional
+        :param par: Parallelisation strategy of Louvain, see `detect_communities`. The default is balanced.
+        :type par: str, optional
+        :returns: The SINr object itself, with communities and embeddings computed.
+        :rtype: SINr
 
-        
         """
-        self.communities = self.detect_communities(self.cooc_graph, algo=algo)
-        self.extract_embeddings(communities=self.communities)
+        communities = self.detect_communities(gamma=gamma, algo=algo, inspect=inspect, par=par)
+        self.extract_embeddings(communities=communities)
+        return self
 
     def detect_communities(self, gamma=1, algo=None, inspect=True, par="balanced"):
         """Runs community detection on the graph
