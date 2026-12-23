@@ -2,7 +2,7 @@ import pickle as pk
 
 from networkit import Graph, components, community, setNumberOfThreads, getMaxNumberOfThreads, Partition
 import networkit.graphtools as nkg
-from numpy import argpartition, argsort, asarray, where, nonzero, concatenate, repeat, mean, nanmax, int64, shape, delete, nanmean
+from numpy import asarray, where, nonzero, concatenate, repeat, mean, nanmax, int64, shape, delete, nanmean
 from sklearn.neighbors import NearestNeighbors
 from scipy import spatial
 from scipy.sparse import csr_matrix
@@ -17,6 +17,7 @@ from itertools import combinations
 from . import strategy_loader
 from .logger import logger
 from .nfm import get_nfm_embeddings
+from ._ranking import top_k_indices, bottom_k_indices
 import re
 from tqdm import tqdm
 from collections import defaultdict
@@ -1062,12 +1063,13 @@ class SINrVectors(object):
             # data are sorted if the number of activated dimensions is more than k
             # we save the top k dimensions 
             # if there is less than k data for the line, we keep all the data
+            # between equal values, the dimensions of lowest index are kept (indices_row is sorted)
             if(k < len(data_row)):
-                ind_sort = argsort(data_row)
-                
-                data = concatenate((data_row[ind_sort[len(ind_sort)-k :]], data))
+                ind_sort = top_k_indices(data_row, k)
+
+                data = concatenate((data_row[ind_sort], data))
                 rows = concatenate((repeat(i_row,k), rows))
-                cols = concatenate((indices_row[ind_sort[len(ind_sort)-k :]],cols))
+                cols = concatenate((indices_row[ind_sort],cols))
     
             else:
                 data = concatenate((data_row, data))
@@ -1397,10 +1399,8 @@ class SINrVectors(object):
         if topk <= 0:
             topk = 1
         vector = self._get_vector(idx, row)
-        topk = -topk
-        ind = argpartition(vector, topk)[topk:]
-        ind = ind[argsort(vector[ind])[::-1]]
-        return ind
+        # highest values first; between equal values, lowest index first, whatever the numpy version
+        return top_k_indices(vector, topk)
 
     def _get_bottomk(self, idx, topk=5, row=True):
         """Returns indices of the `bottomk` values in the vector of id `idx`
@@ -1417,12 +1417,9 @@ class SINrVectors(object):
         """
         if topk <= 0:
             topk = 1
-        #print("_get_bottomk, dim", idx)
-        #print("_get_bottomk, row", row)
         vector = self._get_vector(idx, row)
-        ind = argpartition(vector, topk)[:topk]
-        ind = ind[argsort(vector[ind])]
-        return ind
+        # lowest values first; between equal values, lowest index first, whatever the numpy version
+        return bottom_k_indices(vector, topk)
     
     def get_topk_dims(self, obj, topk=5):
         """Get `topk` dimensions for an object.
@@ -1485,7 +1482,7 @@ class SINrVectors(object):
             raise NoInterpretabilityException
         vector = self._get_vector(index, row=False)
         in_dim = InterpretableDimension(index, "descriptors")
-        for member in self.get_community_sets(index):
+        for member in sorted(self.get_community_sets(index)):  # equal values stay ordered by index (stable sort)
             in_dim.add_interpreter(self.vocab[member], vector[member]) if self.labels else in_dim.add_interpreter(
                 member, vector[member])
         in_dim.sort(on_value=True)

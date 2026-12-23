@@ -23,7 +23,14 @@ Windows with Python 3.10 to 3.13.
   `pip install "sinr[text]"`.
 - **The community transfer gives different results** where 1.4.x was wrong (#147, see Fixed below):
   `transfert_sinr` and the embeddings trained from transferred communities may change. On a sample of OANC,
-  0.022 % of the values of the transferred model change; all other outputs are identical to 1.4.2.
+  0.022 % of the values of the transferred model change; apart from ties (next item), all other outputs are
+  identical to 1.4.2.
+- **Ties are broken by index in every top-k selection** (#161): `sparsify`, `get_topk_dims`, stereotypes,
+  descriptors, DistRatio and the analogy helpers keep, between equal values, the dimension or word of lowest index.
+  1.4.x chose among equal values in an order that depended on the numpy version, so that these outputs differed
+  between numpy 1.x and 2.x; they are now the same with any version. The selected values do not change, but the
+  selected dimensions or words may: ties are frequent, e.g. on a sample of OANC, `get_topk_dims(word, 5)` returns
+  other dimensions, with the same values, for 59 % of the words.
 - `fetch_SimLex` raises `ValueError` on an unknown dataset name (it failed later with an unrelated error).
 - `clf_fit` creates a new `xgboost.XGBClassifier` at each call when no classifier is given (the default was created
   once, at import time).
@@ -51,12 +58,6 @@ Measured on a sample of OANC, compared with 1.4.2 (see `benchmarks/README.md`):
 - Installation in a new virtual environment: 8 s and 345 MB for the core instead of 40 s and 1.5 GB, with no
   compilation (#150).
 - `import sinr.graph_embeddings`: 0.72 s instead of 1.19 s, as optional dependencies are imported on first use.
-
-### Known issues
-
-- With numpy 2.x, top-k selections (`sparsify`, descriptors, stereotypes, `DistRatio`) may break ties between equal
-  values differently from numpy 1.x. The selected values are the same, but the selected dimensions or words may
-  differ when values are tied.
 
 ### Development
 
