@@ -6,22 +6,25 @@ import scipy
 from scipy import stats
 from sklearn.datasets._base import Bunch
 import sklearn.metrics as metrics
-import pandas as pd
 import urllib.request
 import os
 from sklearn.neighbors import NearestNeighbors
 from tqdm.auto import tqdm
 import time
-import xgboost as xgb
 import json
 from sklearn.decomposition import PCA
 from sklearn.metrics.pairwise import cosine_similarity
 import itertools
-import matplotlib.pyplot as plt
 from pathlib import Path
 
 import sinr.graph_embeddings as ge
 from joblib import Parallel, delayed
+
+from .._optional import LazyModule
+
+pd = LazyModule("pandas", "eval")
+xgb = LazyModule("xgboost", "eval")
+plt = LazyModule("matplotlib.pyplot", "viz")
 from statistics import mean 
 
 
@@ -1071,18 +1074,20 @@ def vectorizer(sinr_vec, X, y=[]):
           
     return vectors, y
 
-def clf_fit(X_train, y_train, clf=xgb.XGBClassifier()):
+def clf_fit(X_train, y_train, clf=None):
     """Fit a classification model according to the given training data.
     :param X_train: training data
     :type X_train: list of vectors
     :param y_train: labels
     :type y_train: numpy.ndarray
-    :param clf: classifier
+    :param clf: classifier, defaults to a new xgboost.XGBClassifier (requires the "eval" extra)
     :type clf: classifier (ex.: xgboost.XGBClassifier, sklearn.svm.SVC)
     
     :returns: Fitted classifier
     :rtype: classifier
     """
+    if clf is None:
+        clf = xgb.XGBClassifier()
     clf.fit(X_train, y_train)
     return clf
 

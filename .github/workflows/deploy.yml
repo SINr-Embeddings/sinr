@@ -1,57 +1,77 @@
 name: Deploy to PyPI
 
+# Publishes the pure Python wheel and the sdist with PyPI trusted publishing (OIDC): no token is stored.
+# Prerequisite: declare this workflow as a trusted publisher of the "sinr" project on PyPI and TestPyPI,
+# with the environments "testpypi" and "pypi".
+# - a pre-release (e.g. v1.5.0rc1) is published on TestPyPI only;
+# - a release is published on TestPyPI, then on PyPI.
+
 on:
   release:
-    types: [created]
+    types: [published]
+  workflow_dispatch:
 
 jobs:
-  deploy:
-    permissions: write-all
+  build:
     runs-on: ubuntu-latest
-    env:
-      POETRY_VIRTUALENVS_CREATE: "false"
     steps:
-      - uses: actions/checkout@v3
-      
-      - name: Install poetry
-        run: |
-         pipx install poetry
-         pipx inject poetry poetry-bumpversion
-
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Build
         run: |
-          poetry version ${{ github.ref_name }}
-          poetry build
-
-      - name: Publish
+          python -m pip install build
+          python -m build
+      - name: Check the version matches the tag
+        if: github.event_name == 'release'
         run: |
-          poetry config pypi-token.pypi ${{ secrets.PYPI_TOKEN }}
-          poetry publish
-      - name: Upload binaries to release
-        uses: softprops/action-gh-release@v1
-        if: ${{startsWith(github.ref, 'refs/tags/') }}
+          test "$(ls dist/*.whl)" = "dist/sinr-${GITHUB_REF_NAME#v}-py3-none-any.whl"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  testpypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi:
+    needs: testpypi
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  release-assets:
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
-
-      - name: Commit and push changes
-        uses: devops-infra/action-commit-push@master
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          add_timestamp: false
-          target_branch: release/${{ github.event.release.tag_name }}
-          commit_prefix: "[AUTO-COMMIT] "
-          commit_message: Update release version to ${{ github.event.release.tag_name }}.
-
-      - name: Create pull request
-        uses: devops-infra/action-pull-request@master
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          body: Automated pull request<br><br>Updated release version to ${{ github.event.release.tag_name }}.
-          title: ${{ github.event.commits[0].message }}
-          target_branch: "main"
-          reviewer: "thibaultprouteau"
-          assignee: "thibaultprouteau"
-          label: "release"
-          allow_no_diff: false
-
-      # NOTE: Make sure you have added PYPI_API_TOKEN repository secret

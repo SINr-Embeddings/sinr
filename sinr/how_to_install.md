@@ -1,27 +1,26 @@
 ## Development/Editable install for SINr
 
+SINr is pure Python: no compiler, conda or poetry is needed.
 
-1. (optional) Install conda : `https://docs.anaconda.com/anaconda/install/`
-2. Create a conda environnement: `conda create --name sinr-v2 python==3.9 pip`
-3. Install poetry with `pip`: `pip install poetry
-4. Activate the environment : `conda activate sinr-v2`
-5. Install sinr with `poetry`: `poetry install`
-6. Install sinr in development mode with `pip` : `pip install -e .`
-7. (optional) Create kernel to be used in`jupyter-notebook`/`jupyter-lab` :`ìpython kernel install --name YOURKERNELNAME --user`
-8. (optional) Use `autoreload` in `notebook`/`ipython` :
-    ```python
-        %load_ext autoreload
-        %autoreload 2
-    ```
+```bash
+git clone https://github.com/SINr-Embeddings/sinr.git
+cd sinr
+python -m venv .venv && source .venv/bin/activate   # or a conda environment with Python >= 3.10
+pip install -e ".[all,dev]"                         # editable install, all extras and test tools
+python -m spacy download en_core_web_sm             # only for sinr.text.preprocess and its tests
+pytest
+```
 
-## TL;DR
+Extras: `text` (spaCy), `eval` (pandas, xgboost), `viz` (matplotlib), `docs` (Sphinx), `dev` (pytest, ruff, build), `all` (text + eval + viz).
 
+To build the documentation: `pip install -e ".[all,docs]"`, then `cd docs && sphinx-build -b html source _build/html`.
 
-   ```python
-   # With conda install
-   conda create --name sinr-v2 python==3.9 pip # create conda environment
-   pip install poetry # installpoetry through pip
-   conda activate sinr-v2 # activate the environment
-   poetry install # install dependencies and package
-   pip install -e . # make package installed in development/editable mode
-   ```
+To build the package: `python -m build` produces `dist/sinr-X.Y.Z-py3-none-any.whl` and the sdist.
+The version is read from `sinr/__init__.py`.
+
+(optional) In a notebook, use `autoreload`:
+
+```python
+%load_ext autoreload
+%autoreload 2
+```

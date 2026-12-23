@@ -18,7 +18,6 @@ from itertools import combinations
 from . import strategy_loader
 from .logger import logger
 from .nfm import get_nfm_embeddings
-import sinr.text.evaluate as ev
 import re
 from tqdm import tqdm
 from collections import defaultdict
@@ -1167,6 +1166,8 @@ class SINrVectors(object):
         
         """
         
+        import sinr.text.evaluate as ev  # imported here: requires the "eval" extra
+
         # Disable tqdm to clear output
         tqdm.__init__ = partialmethod(tqdm.__init__, disable=True)
         
