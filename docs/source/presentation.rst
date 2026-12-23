@@ -28,12 +28,12 @@ section.
 Requirements
 ------------
 
--  As SINr relies on libraries implemented using C/C++, a modern C++ compiler is required.
--  OpenMP (required for `Networkit <https://networkit.github.io>`__ and compiling *SINr*\ ’s Cython)
--  Python 3.9
+-  Python 3.9 to 3.12
 -  Pip
--  Cython
--  Conda (recommended)
+
+*SINr* is written in pure Python: no compiler is needed. Its dependencies
+(notably `Networkit <https://networkit.github.io>`__) provide pre-built
+wheels for the usual platforms.
 
 Install
 -------

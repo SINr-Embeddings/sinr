@@ -10,14 +10,6 @@ Co-occurrence
    :undoc-members:
    :show-inheritance:
 
-Co-occurrence Cython
--------------------------------------
-
-.. automodule:: sinr.text.cooccurrence_cython
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 PMI Filtering
 --------------------
 
