@@ -95,7 +95,7 @@ class VRTMaker:
         :rtype: file
 
         """
-        fichier = self.corpus_output.open("w")
+        fichier = self.corpus_output.open("w", encoding="utf-8")
         return fichier
 
     def _with_ner_merging(self):
@@ -114,7 +114,7 @@ class VRTMaker:
         corpus_opened.write(
             f'<text id="{id_corpus}" filename="{Path(self.corpus.input_path).as_posix()}" register="{self.corpus.register}" language="{self.corpus.language}">\n')  # Write corpus identifier
             
-        input_file = Path(self.corpus.input_path).open("r")
+        input_file = Path(self.corpus.input_path).open("r", encoding="utf-8")
         if separator=='sentence':
             input_txt = input_file.read().splitlines()  # Read INPUT_FILE
         else:
@@ -286,9 +286,9 @@ def open_corpus(corpus_path):
 
     """
     if isinstance(corpus_path, str):
-        corpus_file = Path(corpus_path).open("r")
+        corpus_file = Path(corpus_path).open("r", encoding="utf-8")
     elif isinstance(corpus_path, Path):
-        corpus_file = corpus_path.open("r")
+        corpus_file = corpus_path.open("r", encoding="utf-8")
     else:
         raise TypeError(
             f"Path to corpus : corpus_path must be of type int or pathlib.Path. Provided corpus_path type is {corpus_path.type}")

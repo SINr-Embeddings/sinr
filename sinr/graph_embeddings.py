@@ -754,7 +754,7 @@ class SINrVectors(object):
         :param name: name of the model, useful to save it
         :type name: str
         """
-        file = open(w2v_path)
+        file = open(w2v_path, encoding="utf-8")
         i = 0
         vocabulary= []
         vectors = []

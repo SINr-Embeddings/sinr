@@ -325,7 +325,7 @@ def eval_analogy(sinr_vec, dataset, analogy_func):
     :return: error rate
     :rtype: float
     """
-    with open(dataset, 'r') as f:
+    with open(dataset, 'r', encoding='utf-8') as f:
         lines = f.readlines()
 
     valid_analogies = []
@@ -483,7 +483,7 @@ def eval_analogy_k(sinr_vec, dataset, analogy_func, k=1):
     :return: error rate
     :rtype: float
     """
-    with open(dataset, 'r') as f:
+    with open(dataset, 'r', encoding='utf-8') as f:
         lines = f.readlines()
 
     valid_analogies = []
@@ -540,7 +540,7 @@ def eval_analogy_by_category_k(sinr_vec, dataset, analogy_func, k=1):
     :return: dictionary with categories as keys and error rates as values
     :rtype: dict
     """
-    with open(dataset, 'r') as f:
+    with open(dataset, 'r', encoding='utf-8') as f:
         lines = f.readlines()
 
     current_category = "default"
@@ -719,7 +719,7 @@ def reject_vector(v, u):
     return v - project_vector(v,u)
 
 def load_config(path):
-    with open(path, 'r') as f:
+    with open(path, 'r', encoding='utf-8') as f:
         return json.load(f)
 
 def identify_gender_direction_sinr(sinr_vec, definitional_pairs, method="pca", positive_end="brother", negative_end="sister"):

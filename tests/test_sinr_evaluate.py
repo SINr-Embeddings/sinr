@@ -222,7 +222,7 @@ class TestEvalAnalogyK(unittest.TestCase):
         self.temp_file.write(": capital-common-countries\n")
         self.temp_file.write("king queen man woman\n")
         self.temp_file.write("man woman king queen\n")
-        self.temp_file.flush()
+        self.temp_file.close()  # Windows cannot delete or reopen a file that is still open
 
     def tearDown(self):
         os.unlink(self.temp_file.name)
@@ -300,7 +300,7 @@ class TestIndirectBiasFunctions(unittest.TestCase):
 
     def test_calc_indirect_bias_sinr_edge_case(self):
         similarity = compute_indirect_bias_sinr(self.sinr_vec, 'father', 'father', self.gender_direction)
-        self.assertEqual(similarity, 0.0)
+        self.assertAlmostEqual(similarity, 0.0, places=12)  # rounding differs between BLAS libraries
 
 class TestVarnnFunction(unittest.TestCase):
     """Tests for the `varnn` function."""
