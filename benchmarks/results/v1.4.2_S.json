@@ -1,0 +1,108 @@
+{
+  "label": "v1.4.2",
+  "scale": "S",
+  "data": {
+    "vrt_mb": 36.7,
+    "sentences": 44770,
+    "tokens": 164661,
+    "vocabulary": 3780,
+    "pmi_edges": 187866,
+    "graph_nodes": 3780,
+    "communities": 195,
+    "corpus": "OANC",
+    "step": 20,
+    "min_freq": 10,
+    "window": 5,
+    "gamma": 2,
+    "sparsify_k": 50,
+    "dim_nnz_min": 20
+  },
+  "versions": {
+    "python": "3.11.18",
+    "machine": "x86_64",
+    "cpus": 8,
+    "sinr": "v1.4.2",
+    "numpy": "1.26.4",
+    "scipy": "1.14.1",
+    "sklearn": "1.5.2",
+    "networkit": "11.0.1"
+  },
+  "date": "2026-12-23 12:35",
+  "stages": {
+    "extract_text": {
+      "seconds": 3.195,
+      "peak_mb": 158.2,
+      "runs": 3
+    },
+    "cooccurrence": {
+      "seconds": 0.053,
+      "peak_mb": 6.1,
+      "runs": 3
+    },
+    "pmi_filter": {
+      "seconds": 0.052,
+      "peak_mb": 41.3,
+      "runs": 3
+    },
+    "graph": {
+      "seconds": 0.069,
+      "peak_mb": 18.3,
+      "runs": 3
+    },
+    "louvain": {
+      "seconds": 0.018,
+      "peak_mb": 0.5,
+      "runs": 3
+    },
+    "nfm": {
+      "seconds": 0.432,
+      "peak_mb": 27.2,
+      "runs": 3
+    },
+    "build_vectors": {
+      "seconds": 0.001,
+      "peak_mb": 0.7,
+      "runs": 3
+    },
+    "most_similar": {
+      "seconds": 12.881,
+      "peak_mb": 10.4,
+      "runs": 3
+    },
+    "stereotypes": {
+      "seconds": 2.008,
+      "peak_mb": 0.4,
+      "runs": 3
+    },
+    "eval_similarity": {
+      "seconds": 0.357,
+      "peak_mb": 0.8,
+      "runs": 3
+    },
+    "sparsify": {
+      "seconds": 0.25,
+      "peak_mb": 2.7,
+      "runs": 3
+    },
+    "dim_filter": {
+      "seconds": 0.128,
+      "peak_mb": 11.2,
+      "runs": 3
+    },
+    "dist_ratio": {
+      "seconds": 0.531,
+      "peak_mb": 0.6,
+      "runs": 3
+    },
+    "transfer": {
+      "seconds": 0.422,
+      "peak_mb": 25.7,
+      "runs": 3
+    },
+    "varnn": {
+      "seconds": 58.967,
+      "peak_mb": 15.8,
+      "runs": 3
+    }
+  }
+}

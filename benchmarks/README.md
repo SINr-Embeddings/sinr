@@ -1,0 +1,109 @@
+# Benchmarks
+
+Time and extra memory of each stage of the SINr pipeline, to measure the effect of the performance
+work (e.g. #148) against the v1.4.2 reference.
+
+## Running
+
+```bash
+# first run for a scale: builds the cached inputs from a local VRT corpus (benchmarks/.cache, not versioned)
+PYTHONPATH=. python benchmarks/run.py --scale M --vrt /path/to/OANC_raw.vrt --label my-branch
+# later runs reuse the cache (identical inputs for every version measured)
+PYTHONPATH=. python benchmarks/run.py --scale S --label my-branch --repeat 3
+PYTHONPATH=. python benchmarks/run.py --scale M --label my-branch --stages most_similar,sparsify
+# comparison table
+python benchmarks/report.py --scale M --baseline v1.4.2 --labels v1.4.2,my-branch
+```
+
+- **Scales**: `S` = OANC, 1 sentence out of 20 (quick check, about 2 min); `M` = full OANC;
+  `L` = BNC, 1 sentence out of 8. Parameters in `SCALES` (`run.py`).
+- Each stage runs in a separate subprocess with a timeout. The reported time is the best of
+  `--repeat` runs; it excludes imports and the loading of inputs.
+- **Memory** = peak RSS during the stage minus RSS once its inputs are loaded (`VmHWM`, Linux),
+  i.e. the extra memory needed by the stage, C/C++ allocations included.
+- Workloads: `most_similar` = 1,000 random words; `stereotypes` = `get_obj_stereotypes_and_descriptors`
+  on 200 words; `eval_similarity` = 3,000 random pairs (no download); `dist_ratio` with a fixed seed;
+  `transfer` = communities of the full model transferred to the first half of the corpus;
+  `varnn` = `scores_varnn` between the full model and the transferred one.
+
+## Reference: v1.4.2
+
+Machine: 8 CPUs, 15 GB RAM (Linux). Time / extra memory.
+
+**Scale S** — OANC : 44,770 sentences, 164,661 tokens, vocabulary 3,780, 187,866 edges (PMI), 195 communities (window 5, min_freq 10, gamma 2).
+
+| Stage | v1.4.2 |
+|---|---|
+| extract_text | 3.2 s / 158 Mo |
+| cooccurrence | 53 ms / 6 Mo |
+| pmi_filter | 52 ms / 41 Mo |
+| graph | 69 ms / 18 Mo |
+| louvain | 18 ms / 0 Mo |
+| nfm | 432 ms / 27 Mo |
+| build_vectors | 1 ms / 1 Mo |
+| most_similar | 12.9 s / 10 Mo |
+| stereotypes | 2.0 s / 0 Mo |
+| eval_similarity | 357 ms / 1 Mo |
+| sparsify | 250 ms / 3 Mo |
+| dim_filter | 128 ms / 11 Mo |
+| dist_ratio | 531 ms / 1 Mo |
+| transfer | 422 ms / 26 Mo |
+| varnn | 59.0 s / 16 Mo |
+
+*Environment (v1.4.2): Python 3.11.18, numpy 1.26.4, scipy 1.14.1, scikit-learn 1.5.2, networkit 11.0.1, 8 CPUs; 2026-12-23 12:35.*
+
+**Scale M** — OANC : 960,001 sentences, 4,087,026 tokens, vocabulary 17,365, 2,632,460 edges (PMI), 1,445 communities (window 5, min_freq 20, gamma 10).
+
+| Stage | v1.4.2 |
+|---|---|
+| extract_text | 76.3 s / 3495 Mo |
+| cooccurrence | 1.8 s / 110 Mo |
+| pmi_filter | 662 ms / 636 Mo |
+| graph | 934 ms / 238 Mo |
+| louvain | 177 ms / 1 Mo |
+| nfm | 6.5 s / 392 Mo |
+| build_vectors | 8 ms / 0 Mo |
+| most_similar | 36.9 s / 158 Mo |
+| stereotypes | 26.1 s / 0 Mo |
+| eval_similarity | 959 ms / 3 Mo |
+| sparsify | 15.7 s / 5 Mo |
+| dim_filter | 13.1 s / 383 Mo |
+| dist_ratio | 36.7 s / 1 Mo |
+| transfer | 6.8 s / 555 Mo |
+| varnn | 13.7 min / 21 Mo |
+
+*Environment (v1.4.2): Python 3.11.18, numpy 1.26.4, scipy 1.14.1, scikit-learn 1.5.2, networkit 11.0.1, 8 CPUs; 2026-12-23 12:40.*
+
+**Scale L** — BNC : 523,201 sentences, 4,147,126 tokens, vocabulary 16,275, 3,800,867 edges (PMI), 3,435 communities (window 5, min_freq 20, gamma 30).
+
+| Stage | v1.4.2 |
+|---|---|
+| extract_text | 66.7 s / 2276 Mo |
+| cooccurrence | 3.0 s / 177 Mo |
+| pmi_filter | 979 ms / 959 Mo |
+| graph | 1.3 s / 339 Mo |
+| louvain | 329 ms / 1 Mo |
+| nfm | 9.1 s / 562 Mo |
+| build_vectors | 17 ms / 47 Mo |
+| most_similar | 67.5 s / 285 Mo |
+| stereotypes | 43.0 s / 0 Mo |
+| eval_similarity | 962 ms / 96 Mo |
+| sparsify | 14.2 s / 6 Mo |
+| dim_filter | 50.0 s / 853 Mo |
+| dist_ratio | 2.5 min / 1 Mo |
+| transfer | 12.4 s / 1149 Mo |
+| varnn | 26.3 min / 27 Mo |
+
+*Environment (v1.4.2): Python 3.11.18, numpy 1.26.4, scipy 1.14.1, scikit-learn 1.5.2, networkit 11.0.1, 8 CPUs; 2026-12-23 13:01.*
+
+## Reading
+
+- **Training is fast**: cooccurrence (Cython), graph construction, Louvain and NFM take 15 s in total
+  on 4M tokens. The removal of Cython (#148) must simply not be slower.
+- **Using the model is slow**: neighbors (37 to 67 ms per `most_similar`), interpretation
+  (`stereotypes`: 0.2 s per word on L), `dist_ratio` (2.5 min) and above all **VarNN (14 to 26 min)**,
+  which is the basis of diachrony: the first targets of the performance work (vocabulary index,
+  column access, k-NN by sparse matrix product, vectorized VarNN).
+- **Memory is dominated by `extract_text`** (3.5 GB for a 733 MB VRT, read entirely): it prevents a
+  larger scale on this machine (streaming the VRT would fix it). Then come the transfer (1.1 GB, deep copy of the model) and
+  the filtering of dimensions (853 MB, densification).
