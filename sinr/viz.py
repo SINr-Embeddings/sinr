@@ -1,5 +1,7 @@
 from sinr.graph_embeddings import SINrVectors
-import matplotlib.pyplot as plt
+from sinr._optional import LazyModule
+
+plt = LazyModule("matplotlib.pyplot", "viz")
 import numpy as np
 
 

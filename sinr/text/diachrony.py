@@ -1,7 +1,10 @@
 import numpy as np
 from tqdm import tqdm
 from collections import OrderedDict
-import matplotlib.pyplot as plt
+
+from .._optional import LazyModule
+
+plt = LazyModule("matplotlib.pyplot", "viz")
 
 class Diachronic:
     def __init__(self, model1, model2):

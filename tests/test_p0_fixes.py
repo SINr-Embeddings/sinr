@@ -1,4 +1,8 @@
-"""Tests of the P0 fixes: #146 (SINr.run) and #147 (matching of communities, transfer determinism)."""
+"""Tests of the P0 fixes.
+
+#146 (SINr.run), #147 (matching of communities, transfer determinism), #149 (graph construction with
+networkit >= 11.1).
+"""
 import json
 import os
 import subprocess
@@ -108,3 +112,14 @@ def test_transfer_is_identical_across_processes():
         assert proc.returncode == 0, proc.stderr[-2000:]
         outs.append(next(line for line in proc.stdout.splitlines() if line.startswith("@@")))
     assert outs[0] == outs[1]
+
+
+def test_graph_from_matrix_has_one_node_per_word():
+    """networkit >= 11.1: addEdge(addMissing=True) no longer creates the nodes between the endpoints."""
+    import scipy.sparse as sp
+    from sinr.graph_embeddings import get_graph_from_matrix
+
+    matrix = sp.coo_matrix(([1.0, 2.0], ([3, 0], [5, 1])), shape=(7, 7))
+    graph = get_graph_from_matrix(matrix)
+    assert graph.numberOfNodes() == graph.upperNodeIdBound() == 7
+    assert graph.numberOfEdges() == 2 and graph.weight(3, 5) == 1.0 and graph.weight(0, 1) == 2.0

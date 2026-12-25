@@ -18,7 +18,6 @@ from itertools import combinations
 from . import strategy_loader
 from .logger import logger
 from .nfm import get_nfm_embeddings
-import sinr.text.evaluate as ev
 import re
 from tqdm import tqdm
 from collections import defaultdict
@@ -417,11 +416,13 @@ def get_graph_from_matrix(matrix):
     :type matrix: scipy.sparse.coo_matrix
 
     """
-    graph = Graph(weighted=True)
+    # One node per row of the matrix, created upfront: since networkit 11.1, addEdge(addMissing=True) only
+    # creates the two endpoints, and leaves the ids in between as non-existing nodes.
+    graph = Graph(matrix.shape[0], weighted=True)
     rows, cols = matrix.row, matrix.col
     weights = matrix.data
     for row, col, weight in zip(rows, cols, weights):
-        graph.addEdge(u=row, v=col, w=weight, addMissing=True)
+        graph.addEdge(u=row, v=col, w=weight)
     return graph
 
 def get_compact_lgcc(graph, word_to_idx):
@@ -1165,6 +1166,8 @@ class SINrVectors(object):
         
         """
         
+        import sinr.text.evaluate as ev  # imported here: requires the "eval" extra
+
         # Disable tqdm to clear output
         tqdm.__init__ = partialmethod(tqdm.__init__, disable=True)
         

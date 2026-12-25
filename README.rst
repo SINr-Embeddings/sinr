@@ -24,7 +24,7 @@ section.
 Requirements
 ============
 
--  Python 3.9 to 3.12
+-  Python 3.10 or later
 -  Pip
 
 *SINr* is written in pure Python: no compiler is needed. Its dependencies
@@ -34,15 +34,16 @@ wheels for the usual platforms.
 Install
 =======
 
-SINr can be installed through ``pip``.
-
-pip
----
-
 .. code:: bash
 
-   conda activate sinr # activate conda environment
-   pip install sinr
+   pip install sinr            # core: build and explore embeddings
+   pip install "sinr[text]"    # + spaCy preprocessing (sinr.text.preprocess)
+   pip install "sinr[eval]"    # + evaluation datasets and classifiers (pandas, xgboost)
+   pip install "sinr[viz]"     # + plots (matplotlib)
+   pip install "sinr[all]"     # everything above
+
+Preprocessing with spaCy also requires a language model, for instance
+``python -m spacy download en_core_web_sm``.
 
 Usage example
 =============

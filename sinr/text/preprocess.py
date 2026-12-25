@@ -1,7 +1,9 @@
 import uuid
 from pathlib import Path
 
-import spacy
+from .._optional import LazyModule
+
+spacy = LazyModule("spacy", "text")
 from tqdm import tqdm
 from tqdm.auto import tqdm
 

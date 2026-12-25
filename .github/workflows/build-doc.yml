@@ -29,17 +29,16 @@ jobs:
         uses: actions/checkout@v2
         with:
           fetch-depth: 0
-      - name: Set up Python 3.9
-        uses: actions/setup-python@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
         with:
-          python-version: "3.9"
-      - uses: abatilo/actions-poetry@v2
+          python-version: "3.12"
       - name: Install
-        run: poetry install --extras docs
+        run: pip install ".[all,docs]"
       - name: Build documentation
         run: |
           cd docs/
-          poetry run sphinx-build -b html source _build/html
+          sphinx-build -b html source _build/html
       - name: Run ghp-import
         run: |
           pip install ghp-import

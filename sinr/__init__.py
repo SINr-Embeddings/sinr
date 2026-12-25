@@ -2,4 +2,4 @@
 
 __author__ = """Thibault Prouteau"""
 __email__ = 'thibault.prouteau@univ-lemans.fr'
-__version__ = 'v1.4.2'
+__version__ = "1.5.0"
