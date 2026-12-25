@@ -99,16 +99,24 @@ class SINr(object):
         logger.info("Finished building graph.")
         return cls(graph, out_of_LgCC, word_to_idx)
 
-    def run(self, algo=None):
+    def run(self, gamma=1, algo=None, inspect=True, par="balanced"):
         """Runs the training of the embedding, i.e. community detection + vectors extraction
 
-        :param algo: Community detection algorithm. The default, None allorws to run a Louvain algorithm
+        :param gamma: Resolution of the default Louvain algorithm (ignored if `algo` is given). The greater it is, the smaller the communities. The default is 1.
+        :type gamma: int, optional
+        :param algo: Community detection algorithm. The default, None allows to run a Louvain algorithm
         :type algo: networkit.algo.community, optional
+        :param inspect: Whether or not one wants to get insight about the communities extracted. The default is True.
+        :type inspect: boolean, optional
+        :param par: Parallelisation strategy of Louvain, see `detect_communities`. The default is balanced.
+        :type par: str, optional
+        :returns: The SINr object itself, with communities and embeddings computed.
+        :rtype: SINr
 
-        
         """
-        self.communities = self.detect_communities(self.cooc_graph, algo=algo)
-        self.extract_embeddings(communities=self.communities)
+        communities = self.detect_communities(gamma=gamma, algo=algo, inspect=inspect, par=par)
+        self.extract_embeddings(communities=communities)
+        return self
 
     def detect_communities(self, gamma=1, algo=None, inspect=True, par="balanced"):
         """Runs community detection on the graph
@@ -155,7 +163,8 @@ class SINr(object):
         for com in community_labels:
             new_com = []
             # Check if labels in communities passed as parameters are in the graph at hand, if so -> transfer the community
-            for word in com:
+            # Sorted so that community ids do not depend on the iteration order of the set (hash randomization)
+            for word in sorted(com):
                 if word in self.wrd_to_idx:
                     new_com.append(self.wrd_to_idx[word])
             # Transferring the community to the graph at hand
@@ -789,27 +798,44 @@ class SINrVectors(object):
     
     def get_matching_communities(self, sinr_vector):
         """Get the matching between two partitions with common vocabularies
-        
+
+        Communities are matched according to the number of words they share: each community is matched with the
+        community of the other model with which it shares the most words (ties: lowest index), or -1 if it shares
+        no word with any of them. When the communities of `sinr_vector` were transferred from the self object (see
+        `transfert_sinr`), the matching is one-to-one and the two lists are inverse of each other.
+
         :param sinr_vector: Small model (target)
         :type sinr_vector: SINrVectors
-        
-        :returns: Lists. The first indicating, at each of its index corresponding to the community's index of the self object (src), its matching number in the parameter sinr_vector's communities (tgt) if it exists. The second indicating, at each of its index corresponding to the community's index of the object in parameter, its matching number in the self object.
+
+        :returns: Lists. The first indicating, at each of its index corresponding to the community's index of the self object (src), its matching number in the parameter sinr_vector's communities (tgt) if it exists, -1 otherwise. The second indicating, at each of its index corresponding to the community's index of the object in parameter, its matching number in the self object, -1 otherwise.
         :rtype: (list[int],list[int])
         """
-        
+        from scipy.sparse import coo_matrix
+        from numpy import ones, ravel
+
         src_communities = self.get_communities_as_labels_sets()
-        l = [-1] * len(src_communities)
         tgt_communities = sinr_vector.get_communities_as_labels_sets()
-        for id_src, lab_set_src in enumerate(src_communities):
-            for id_tgt, lab_set_tgt in enumerate(tgt_communities):
-                if len(lab_set_src.intersection(lab_set_tgt)) > 0:
-                    l[id_src] = id_tgt
-        tgt_from_src = [-1] * len(tgt_communities)
-        for idx, val in enumerate(l):
-            tgt_from_src[val] = idx
-        
-        return l, tgt_from_src
-    
+        word_to_src = {word: id_src for id_src, labels in enumerate(src_communities) for word in labels}
+        rows, cols = [], []
+        for id_tgt, labels in enumerate(tgt_communities):
+            for word in labels:
+                id_src = word_to_src.get(word)
+                if id_src is not None:
+                    rows.append(id_src)
+                    cols.append(id_tgt)
+        # Contingency table: number of words shared by each pair of communities (src x tgt)
+        shared = coo_matrix((ones(len(rows)), (rows, cols)),
+                            shape=(len(src_communities), len(tgt_communities))).tocsr()
+
+        def best_match(matrix):
+            best = ravel(matrix.argmax(axis=1))
+            has_match = ravel(matrix.getnnz(axis=1)) > 0
+            return [int(b) if m else -1 for b, m in zip(best, has_match)]
+
+        src_to_tgt = best_match(shared)
+        tgt_to_src = best_match(shared.T.tocsr())
+        return src_to_tgt, tgt_to_src
+
     def _get_vectors_using_self_space(self, sinr_vector):
         """Transpose the vectors of the sinr_vector object in parameter in the embedding space of the self object, using matching communities
         

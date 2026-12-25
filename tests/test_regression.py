@@ -9,10 +9,10 @@ re-injected instead of re-running community detection.
 Top-k selections (dimensions, stereotypes, descriptors, sparsify) are compared up to ties: numpy 2.x breaks
 ties differently in argpartition, so items of equal value at the boundary of a top-k may differ.
 
-Known bugs of v1.4.2 frozen in the fixtures:
-- get_matching_communities (#147): the transferred vectors of v1.4.2 are wrong on two dimensions;
-  ``test_transfer_vectors_regression`` excludes them, ``test_transfer_matching_is_consistent`` is an
-  oracle independent of v1.4.2 (expected to fail until the bug is fixed).
+Intended differences with v1.4.2 (fixed bugs):
+- get_matching_communities (#147): the transferred vectors differ from v1.4.2 on the two dimensions
+  that v1.4.2 got wrong; ``test_transfer_vectors_regression`` excludes them,
+  ``test_transfer_matching_is_consistent`` is an oracle independent of v1.4.2.
 """
 import gzip
 import json
@@ -298,7 +298,8 @@ def test_remove_communities_dim_nnz(sinr_model):
 # ---------------------------------------------------------------- transfer
 # In v1.4.2, community ids of the transferred (small) partition depended on the iteration order of
 # Python sets of strings, which changes between processes (hash randomization): they are compared up
-# to a relabeling (#147). The community wrongly projected by #147 is the same in every run on this sample.
+# to a relabeling. Since the fix of #147, they are deterministic (test_p0_fixes.py). The community
+# wrongly projected by #147 was the same in every run on this sample.
 def canonical_labels(vector):
     """Map community ids to their order of first appearance."""
     mapping = {}
@@ -364,7 +365,6 @@ def test_transfer_vectors_regression(transfer):
     assert_sparse_equal(transfer["transferred"].vectors[:, keep], load_csr("transfer_vectors.npz")[:, keep])
 
 
-@pytest.mark.xfail(strict=True, reason="#147: an unmatched community (-1) overwrites the last target community")
 def test_transfer_matching_is_consistent(transfer):
     """Step 8, oracle (independent of v1.4.2 outputs): tgt_to_src is the inverse of src_to_tgt and each big-model
     dimension of the transferred vectors holds exactly the matched small-model dimension.
