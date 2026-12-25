@@ -1,7 +1,9 @@
 """Regression tests: compare the current code against outputs frozen with SINr v1.4.2.
 
 Fixtures are produced by ``tests/make_fixtures.py`` (see its docstring) from the OANC sample in
-``tests/data``. Louvain is not reproducible across networkit versions: the reference partition is
+``tests/data``; ``tests/data/fixtures_v1.4.2/README.md`` describes each file. Each test below recomputes one
+step of ``make_fixtures.main()`` (the step number is given in its docstring) with the current code, using the
+same ``PARAMS`` and helpers, and compares the result with the file written by that step. Louvain is not reproducible across networkit versions: the reference partition is
 re-injected instead of re-running community detection.
 
 Top-k selections (dimensions, stereotypes, descriptors, sparsify) are compared up to ties: numpy 2.x breaks
@@ -105,11 +107,18 @@ def assert_dims_equivalent(actual, expected, key, word_values):
 # ---------------------------------------------------------------- fixtures
 @pytest.fixture(scope="module")
 def corpora():
+    """(full, small) tokenized corpora, built as in make_fixtures (``corpus_sentences``)."""
     return corpus_sentences()
 
 
 @pytest.fixture(scope="module")
 def sinr_model():
+    """SINr model of the full corpus, with NR/NP extracted from the reference partition.
+
+    Starts from the frozen PMI matrix (``cooc_w5_pmi.npz``, step 2) rather than recomputing it, and re-injects
+    ``partition.npy`` (step 4) instead of running Louvain: the tests of steps 3 and 5 to 8 thus do not depend
+    on the networkit version nor on a regression of the earlier steps (which have their own tests).
+    """
     dictionary = json.loads((FIX / "cooc_dictionary.json").read_text())
     model = build_sinr(load_csr("cooc_w5_pmi.npz").tocoo(), dictionary)
     model.extract_embeddings(make_partition(np.load(FIX / "partition.npy")))
@@ -118,17 +127,21 @@ def sinr_model():
 
 @pytest.fixture(scope="module")
 def vectors(sinr_model):
+    """SINrVectors with every option (``ModelBuilder(...).with_all()``), as in step 6."""
     return ge.ModelBuilder(sinr_model, "ref", n_jobs=1, n_neighbors=PARAMS["n_neighbors"]).with_all().build()
 
 
 @pytest.fixture(scope="module")
 def queries():
+    """Reference answers of step 6 (``queries.json.gz``): query words, dimensions and their results."""
     return load_json_gz("queries.json.gz")
 
 
 # ---------------------------------------------------------------- text
 @pytest.mark.parametrize("config", ["default_minfreq2", "no_lemma_lemma_pos", "stopwords_kept"])
 def test_extract_text(tmp_path, config):
+    """Step 1: ``extract_text`` on ``oanc_sample.vrt.gz`` gives the same sentences as v1.4.2, for each of the
+    three settings of make_fixtures. Fixture: ``extract_text.json.gz``. Tolerance: none (exact equality)."""
     from sinr.text.preprocess import extract_text
     kwargs = {
         "default_minfreq2": dict(min_freq=2),
@@ -143,6 +156,9 @@ def test_extract_text(tmp_path, config):
 
 @pytest.mark.parametrize("window", PARAMS["windows"])
 def test_cooccurrence(corpora, window):
+    """Step 2: ``Cooccurrence.fit`` on the full corpus gives the same dictionary and the same raw matrix as
+    v1.4.2, for windows 2 and 5. Also checks the SINr convention (upper triangular, no diagonal).
+    Fixtures: ``cooc_dictionary.json``, ``cooc_w{window}.npz``. Tolerance: none (exact counts)."""
     full, _ = corpora
     c = Cooccurrence()
     c.fit(full, window=window)
@@ -154,12 +170,17 @@ def test_cooccurrence(corpora, window):
 
 
 def test_pmi_filter():
+    """Step 2: ``pmi_filter`` applied to the frozen window-5 matrix keeps the same entries with the same values.
+    Fixtures: ``cooc_w5.npz`` (input), ``cooc_w5_pmi.npz`` (expected). Tolerance: none (exact equality)."""
     filtered = pmi_filter(load_csr("cooc_w5.npz").tocoo())
     assert_sparse_equal(filtered, load_csr("cooc_w5_pmi.npz"), exact=True)
 
 
 # ---------------------------------------------------------------- graph and embeddings
 def test_graph(sinr_model):
+    """Step 3: the graph built by ``load_from_cooc_pkl`` has the same vocabulary (isolated nodes removed), the
+    same numbers of nodes and edges, the same total weight and the same weighted degree for each node.
+    Fixtures: ``graph_vocab.json``, ``graph.npz``. Tolerance: relative 1e-12 on weights."""
     g = sinr_model.get_cooc_graph()
     ref = np.load(FIX / "graph.npz")
     assert sinr_model.get_vocabulary() == json.loads((FIX / "graph_vocab.json").read_text())
@@ -171,15 +192,22 @@ def test_graph(sinr_model):
 
 
 def test_nr(sinr_model):
+    """Step 5: the Node Recall matrix, computed from the reference partition, has the same sparsity pattern and
+    the same values. Fixture: ``nr.npz``. Tolerance: relative 1e-9 on values."""
     assert_sparse_equal(sinr_model.get_nr(), load_csr("nr.npz"))
 
 
 def test_np(sinr_model):
+    """Step 5: same as ``test_nr`` for the Node Predominance matrix. Fixture: ``np.npz``.
+    Tolerance: relative 1e-9 on values."""
     assert_sparse_equal(sinr_model.get_np(), load_csr("np.npz"))
 
 
 # ---------------------------------------------------------------- SINrVectors queries
 def test_most_similar(vectors, queries):
+    """Step 6: ``most_similar`` returns, for each query word, the same similarity values, and every neighbour
+    strictly closer than the last one returned by v1.4.2. Fixture: ``queries.json.gz`` (``neighbors``).
+    Tolerance: absolute 1e-9; neighbours tied with the last one may differ (order of ties)."""
     for w in queries["words"]:
         ref = queries["neighbors"][w]
         current = most_similar_pairs(vectors, w)
@@ -196,6 +224,9 @@ def word_row(vectors, w):
 
 
 def test_topk_dims_and_membership(vectors, queries):
+    """Step 6: for each query word, ``get_topk_dims`` selects the same top-5 dimensions and
+    ``get_community_membership`` gives the same community. Fixture: ``queries.json.gz`` (``topk_dims``,
+    ``community``). Tolerance: top-k compared up to ties (``assert_topk_equivalent``); membership exact."""
     for w in queries["words"]:
         row = word_row(vectors, w)
         assert_topk_equivalent([(row[d], int(d)) for d in vectors.get_topk_dims(w, topk=5)],
@@ -204,6 +235,10 @@ def test_topk_dims_and_membership(vectors, queries):
 
 
 def test_obj_stereotypes_descriptors(vectors, queries):
+    """Step 6: for each query word, ``get_obj_stereotypes`` and ``get_obj_descriptors`` select the same
+    dimensions, and describe each common dimension with the same words. Fixture: ``queries.json.gz``
+    (``obj_stereotypes``, ``obj_descriptors``). Tolerance: up to ties, on dimensions then on words
+    (``assert_dims_equivalent``); values rounded to 2 decimals."""
     for w in queries["words"]:
         row = word_row(vectors, w)
         assert_dims_equivalent(vectors.get_obj_stereotypes(w, topk_dim=5, topk_val=5),
@@ -213,6 +248,9 @@ def test_obj_stereotypes_descriptors(vectors, queries):
 
 
 def test_dim_stereotypes_descriptors(vectors, queries):
+    """Step 6: for each query dimension, ``get_dimension_stereotypes_idx`` and ``get_dimension_descriptors_idx``
+    return the same top-10 words with the same values. Fixture: ``queries.json.gz`` (``dim_stereotypes``,
+    ``dim_descriptors``). Tolerance: up to ties (``assert_topk_equivalent``), absolute 1e-9 on values."""
     for d in queries["dims"]:
         assert_topk_equivalent(dim_json(vectors.get_dimension_stereotypes_idx(d, topk=10)),
                                queries["dim_stereotypes"][str(d)])
@@ -222,10 +260,14 @@ def test_dim_stereotypes_descriptors(vectors, queries):
 
 # ---------------------------------------------------------------- post-processing
 def _fresh(sinr_model, name):
+    """New interpretable vectors: post-processing modifies vectors in place, so each test needs its own copy."""
     return ge.InterpretableWordsModelBuilder(sinr_model, name, n_jobs=1, n_neighbors=PARAMS["n_neighbors"]).build()
 
 
 def test_sparsify(sinr_model):
+    """Step 7: ``sparsify(10)`` keeps, in each row, the same top-10 values as v1.4.2.
+    Fixture: ``sparsify_k10.npz``. Tolerance: same shape and number of non-zeros; each row compared up to ties
+    (numpy 2.x breaks ties of ``argpartition`` differently), absolute 1e-12 on values."""
     v = _fresh(sinr_model, "s")
     v.sparsify(PARAMS["sparsify_k"])
     actual, expected = sp.csr_matrix(v.vectors), load_csr(f"sparsify_k{PARAMS['sparsify_k']}.npz")
@@ -236,12 +278,17 @@ def test_sparsify(sinr_model):
 
 
 def test_binarize(sinr_model):
+    """Step 7: ``binarize()`` gives the same binary matrix. Fixture: ``binarize.npz``.
+    Tolerance: none (exact equality)."""
     v = _fresh(sinr_model, "b")
     v.binarize()
     assert_sparse_equal(v.vectors, load_csr("binarize.npz"), exact=True)
 
 
 def test_remove_communities_dim_nnz(sinr_model):
+    """Step 7: ``remove_communities_dim_nnz(threshold_min=5)`` removes the same dimensions: same vectors and same
+    community memberships. Fixtures: ``dim_filter.npz``, ``dim_filter_membership.npy``.
+    Tolerance: relative 1e-9 on vector values; memberships exact."""
     v = _fresh(sinr_model, "f")
     v.remove_communities_dim_nnz(threshold_min=PARAMS["dim_nnz_min"])
     assert_sparse_equal(v.vectors, load_csr("dim_filter.npz"))
@@ -263,6 +310,8 @@ def canonical_labels(vector):
 
 @pytest.fixture(scope="module")
 def transfer(sinr_model, corpora):
+    """Step 8 recomputed: transfer of the communities of the full model to the small corpus, by hand (labels,
+    NR/NP, matching) and with ``transfert_sinr``, plus the reference ``transfer.json``."""
     _, small = corpora
     big = _fresh(sinr_model, "big")
     small_dict, small_pmi = cooc_pmi(small, PARAMS["graph_window"])
@@ -278,6 +327,9 @@ def transfer(sinr_model, corpora):
 
 
 def test_transfer_partition_and_matching(transfer):
+    """Step 8: the partition of the small model obtained by label transfer, and the matching ``src_to_tgt``
+    of the communities, are the same as in v1.4.2. Fixture: ``transfer.json`` (``small_partition``,
+    ``src_to_tgt``). Tolerance: community ids compared up to a relabelling (``canonical_labels``)."""
     ref = transfer["ref"]
     cur_map, ref_map = canonical_labels(transfer["small_partition"]), canonical_labels(ref["small_partition"])
     assert [cur_map[c] for c in transfer["small_partition"]] == [ref_map[c] for c in ref["small_partition"]]
@@ -286,6 +338,8 @@ def test_transfer_partition_and_matching(transfer):
 
 
 def test_transfer_vocab_and_membership(transfer):
+    """Step 8: the vectors returned by ``transfert_sinr`` have the same vocabulary and the same community
+    memberships. Fixture: ``transfer.json`` (``vocab``, ``community_membership``). Tolerance: none."""
     assert list(transfer["transferred"].vocab) == transfer["ref"]["vocab"]
     assert [int(c) for c in transfer["transferred"].community_membership] == transfer["ref"]["community_membership"]
 
@@ -300,7 +354,9 @@ def _bug04_columns(src_to_tgt, tgt_to_src):
 
 
 def test_transfer_vectors_regression(transfer):
-    """Transferred vectors equal v1.4.2 outside the columns that v1.4.2 got wrong (#147)."""
+    """Step 8: the transferred vectors equal v1.4.2 outside the two columns that v1.4.2 got wrong (#147).
+    Fixtures: ``transfer_vectors.npz``, ``transfer.json`` (to locate the wrong columns).
+    Tolerance: relative 1e-9 on values; the two columns of #147 are excluded."""
     ref = transfer["ref"]
     skip = _bug04_columns(ref["src_to_tgt"], ref["tgt_to_src"])
     assert len(skip) == 2
@@ -310,8 +366,9 @@ def test_transfer_vectors_regression(transfer):
 
 @pytest.mark.xfail(strict=True, reason="#147: an unmatched community (-1) overwrites the last target community")
 def test_transfer_matching_is_consistent(transfer):
-    """Oracle (independent of v1.4.2 outputs): tgt_to_src is the inverse of src_to_tgt and each big-model
-    dimension of the transferred vectors holds exactly the matched small-model dimension."""
+    """Step 8, oracle (independent of v1.4.2 outputs): tgt_to_src is the inverse of src_to_tgt and each big-model
+    dimension of the transferred vectors holds exactly the matched small-model dimension.
+    Fixture: none. Strict xfail: it fails with v1.4.2 (#147) and must pass, with the mark removed, once fixed."""
     src_to_tgt, tgt_to_src = transfer["src_to_tgt"], transfer["tgt_to_src"]
     for s, t in enumerate(src_to_tgt):
         if t != -1:
