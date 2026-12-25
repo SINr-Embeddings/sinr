@@ -41,3 +41,14 @@ def test_sparsify_keeps_dimensions_of_lowest_index():
     vectors.sparsify(2)
     np.testing.assert_array_equal(vectors.vectors.toarray(), [[0.0, 0.3, 0.3, 0.0, 0.0],
                                                               [0.0, 0.5, 0.0, 0.5, 0.0]])
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_rows_same_as_one_row_at_a_time(seed):
+    from sinr._ranking import top_k_indices_rows
+
+    rng = np.random.default_rng(seed)
+    values = rng.integers(0, 4, (int(rng.integers(1, 12)), int(rng.integers(1, 40)))).astype(float)
+    for k in range(0, values.shape[1] + 2):
+        expected = np.array([top_k_indices(row, k) for row in values]).reshape(values.shape[0], -1)
+        np.testing.assert_array_equal(top_k_indices_rows(values, k), expected)

@@ -31,6 +31,17 @@ Windows with Python 3.10 to 3.13.
   between numpy 1.x and 2.x; they are now the same with any version. The selected values do not change, but the
   selected dimensions or words may: ties are frequent, e.g. on a sample of OANC, `get_topk_dims(word, 5)` returns
   other dimensions, with the same values, for 59 % of the words.
+- **Nearest neighbors are computed by a product of normalized vectors** instead of scikit-learn's
+  `NearestNeighbors` (#163). `most_similar` gives the same neighbors and similarities; between equal similarities,
+  neighbors are ordered by index, and the queried object itself is excluded (before, the first neighbor was dropped,
+  which could be another object with the same vector). VarNN uses the same neighbors: on a sample of OANC, the
+  mean score changes by 2.5e-06, from neighbors with a similarity of 0. `most_similar` takes an optional `topn`.
+- **Saved models are about half as large**: `save()` no longer stores a `NearestNeighbors` object with a copy of
+  the vectors (#163). A model saved by 1.5.0 and loaded with 1.4.x needs `model.set_vectors(model.vectors)` there
+  before `most_similar`. Models saved by 1.4.x load as before. `SINrVectors.neighbors` is deprecated.
+- A word missing from the vocabulary raises `WordNotInVocabularyError`, which is both a `KeyError` and the
+  `ValueError` raised before; `word in model` tells whether a word is in the vocabulary (#163).
+- joblib is no longer a dependency.
 - `fetch_SimLex` raises `ValueError` on an unknown dataset name (it failed later with an unrelated error).
 - `clf_fit` creates a new `xgboost.XGBClassifier` at each call when no classifier is given (the default was created
   once, at import time).
@@ -58,6 +69,10 @@ Measured on a sample of OANC, compared with 1.4.2 (see `benchmarks/README.md`):
 - Installation in a new virtual environment: 8 s and 345 MB for the core instead of 40 s and 1.5 GB, with no
   compilation (#150).
 - `import sinr.graph_embeddings`: 0.72 s instead of 1.19 s, as optional dependencies are imported on first use.
+- VarNN (`scores_varnn`, `varnn_across_models`): 40 s instead of 14 min, as neighbors are computed by blocks of
+  words (#163).
+- `most_similar`: 1.8 ms instead of 40 ms per query; `eval_similarity` and the analogy helpers: 4 times faster, with
+  a dictionary of the vocabulary instead of `list.index` (#163).
 
 ### Development
 

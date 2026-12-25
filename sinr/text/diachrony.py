@@ -26,7 +26,7 @@ class Diachronic:
         :return: cosine similarity between the two words, or NaN if either word is not in the model
         :rtype: float
         """
-        if word1 not in model.vocab or word2 not in model.vocab:
+        if word1 not in model or word2 not in model:
             return np.nan
         v1 = model.get_my_vector(word1)
         v2 = model.get_my_vector(word2)
@@ -39,7 +39,7 @@ class Diachronic:
         :return: change vector (model2 - model1) or None if word not in both models
         :rtype: np.ndarray or None
         """
-        if word not in self.model1.vocab or word not in self.model2.vocab:
+        if word not in self.model1 or word not in self.model2:
             return None
         v1 = self.model1.get_my_vector(word)
         v2 = self.model2.get_my_vector(word)
@@ -58,7 +58,7 @@ class Diachronic:
         if words is None:
             vocab = sorted(set(self.model1.vocab) & set(self.model2.vocab))
         else:
-            vocab = [w for w in words if w in self.model1.vocab and w in self.model2.vocab]
+            vocab = [w for w in words if w in self.model1 and w in self.model2]
         return {w: self.difference_vector(w) for w in vocab}
 
     def compute_change_norms(self, words):

@@ -15,10 +15,19 @@ from sklearn.decomposition import PCA
 from sklearn.metrics.pairwise import cosine_similarity
 from pathlib import Path
 
-from joblib import Parallel, delayed
 
 from .._optional import LazyModule
 from .._ranking import top_k_indices
+
+
+def _vocab_index(sinr_vec):
+    """Dictionary word -> index of the vocabulary: cached by SINrVectors, built for other objects with a `vocab`."""
+    if hasattr(sinr_vec, "_word_index"):
+        return sinr_vec._word_index()
+    index = {}
+    for i, word in enumerate(sinr_vec.vocab):
+        index.setdefault(word, i)
+    return index
 
 pd = LazyModule("pandas", "eval")
 xgb = LazyModule("xgboost", "eval")
@@ -297,7 +306,7 @@ def best_predicted_word(sinr_vec, word_a, word_b, word_c):
     :return: best predicted word of the dataset (word D) or None if not in the vocab.
     """
     
-    if word_a in sinr_vec.vocab and word_b in sinr_vec.vocab and word_c in sinr_vec.vocab:
+    if word_a in _vocab_index(sinr_vec) and word_b in _vocab_index(sinr_vec) and word_c in _vocab_index(sinr_vec):
         vector_a = sinr_vec.get_my_vector(word_a)
         vector_b = sinr_vec.get_my_vector(word_b)
         vector_c = sinr_vec.get_my_vector(word_c)
@@ -305,7 +314,7 @@ def best_predicted_word(sinr_vec, word_a, word_b, word_c):
         result_vector = normalize_vector(vector_b) - normalize_vector(vector_a) + normalize_vector(vector_c)
 
         similarities = cosine_similarity(result_vector.reshape(1, -1), sinr_vec.vectors).flatten()
-        excluded_indices = [sinr_vec.vocab.index(word) for word in [word_a, word_b, word_c]]
+        excluded_indices = [_vocab_index(sinr_vec)[word] for word in [word_a, word_b, word_c]]
         for idx in excluded_indices:
             similarities[idx] = -np.inf
     
@@ -340,10 +349,10 @@ def eval_analogy(sinr_vec, dataset, analogy_func):
 
         word_a, word_b, word_c, expected = words
 
-        if (word_a in sinr_vec.vocab 
-            and word_b in sinr_vec.vocab
-            and word_c in sinr_vec.vocab
-            and expected in sinr_vec.vocab):
+        if (word_a in _vocab_index(sinr_vec) 
+            and word_b in _vocab_index(sinr_vec)
+            and word_c in _vocab_index(sinr_vec)
+            and expected in _vocab_index(sinr_vec)):
             valid_analogies.append(line)
 
     total_analogies = 0
@@ -383,11 +392,11 @@ def compute_analogy_value_zero(sinr_vec, word_a, word_b, word_c):
     :return: best predicted word of the dataset (word D) or None if not in the vocab.
     :rtype: string
     """
-    if word_a in sinr_vec.vocab and word_b in sinr_vec.vocab and word_c in sinr_vec.vocab:
+    if word_a in _vocab_index(sinr_vec) and word_b in _vocab_index(sinr_vec) and word_c in _vocab_index(sinr_vec):
 
-        vector_a = sinr_vec.vectors[sinr_vec.vocab.index(word_a)]
-        vector_b = sinr_vec.vectors[sinr_vec.vocab.index(word_b)]
-        vector_c = sinr_vec.vectors[sinr_vec.vocab.index(word_c)]
+        vector_a = sinr_vec.vectors[_vocab_index(sinr_vec)[word_a]]
+        vector_b = sinr_vec.vectors[_vocab_index(sinr_vec)[word_b]]
+        vector_c = sinr_vec.vectors[_vocab_index(sinr_vec)[word_c]]
 
         result_vector = vector_c - vector_a + vector_b
 
@@ -395,7 +404,7 @@ def compute_analogy_value_zero(sinr_vec, word_a, word_b, word_c):
 
         similarities = cosine_similarity(result_vector.reshape(1, -1), sinr_vec.vectors).flatten()
 
-        excluded_indices = [sinr_vec.vocab.index(word) for word in [word_a, word_b, word_c]]
+        excluded_indices = [_vocab_index(sinr_vec)[word] for word in [word_a, word_b, word_c]]
         for idx in excluded_indices:
             similarities[idx] = 0
 
@@ -416,11 +425,11 @@ def compute_analogy_normalized(sinr_vec, word_a, word_b, word_c):
     :return: best predicted word of the dataset
     :rtype: string
     """
-    if word_a in sinr_vec.vocab and word_b in sinr_vec.vocab and word_c in sinr_vec.vocab:
+    if word_a in _vocab_index(sinr_vec) and word_b in _vocab_index(sinr_vec) and word_c in _vocab_index(sinr_vec):
 
-        vector_a = sinr_vec.vectors[sinr_vec.vocab.index(word_a)]
-        vector_b = sinr_vec.vectors[sinr_vec.vocab.index(word_b)]
-        vector_c = sinr_vec.vectors[sinr_vec.vocab.index(word_c)]
+        vector_a = sinr_vec.vectors[_vocab_index(sinr_vec)[word_a]]
+        vector_b = sinr_vec.vectors[_vocab_index(sinr_vec)[word_b]]
+        vector_c = sinr_vec.vectors[_vocab_index(sinr_vec)[word_c]]
 
         result_vector = vector_c - vector_a + vector_b
 
@@ -430,7 +439,7 @@ def compute_analogy_normalized(sinr_vec, word_a, word_b, word_c):
 
         similarities = cosine_similarity(result_vector.reshape(1, -1), sinr_vec.vectors).flatten()
 
-        excluded_indices = [sinr_vec.vocab.index(word) for word in [word_a, word_b, word_c]]
+        excluded_indices = [_vocab_index(sinr_vec)[word] for word in [word_a, word_b, word_c]]
         for idx in excluded_indices:
             similarities[idx] = 0
 
@@ -454,7 +463,7 @@ def best_predicted_word_k(sinr_vec, word_a, word_b, word_c, k=1):
     """
     word_a, word_b, word_c = word_a.lower(), word_b.lower(), word_c.lower()
     
-    if word_a in sinr_vec.vocab and word_b in sinr_vec.vocab and word_c in sinr_vec.vocab:
+    if word_a in _vocab_index(sinr_vec) and word_b in _vocab_index(sinr_vec) and word_c in _vocab_index(sinr_vec):
         vector_a = sinr_vec.get_my_vector(word_a)
         vector_b = sinr_vec.get_my_vector(word_b)
         vector_c = sinr_vec.get_my_vector(word_c)
@@ -462,7 +471,7 @@ def best_predicted_word_k(sinr_vec, word_a, word_b, word_c, k=1):
         result_vector = normalize_vector(vector_b) - normalize_vector(vector_a) + normalize_vector(vector_c)
         similarities = cosine_similarity(result_vector.reshape(1, -1), sinr_vec.vectors).flatten()
         
-        excluded_indices = [sinr_vec.vocab.index(word) for word in [word_a, word_b, word_c]]
+        excluded_indices = [_vocab_index(sinr_vec)[word] for word in [word_a, word_b, word_c]]
         for idx in excluded_indices:
             similarities[idx] = -np.inf
         
@@ -498,10 +507,10 @@ def eval_analogy_k(sinr_vec, dataset, analogy_func, k=1):
 
         word_a, word_b, word_c, expected = words
 
-        if (word_a in sinr_vec.vocab 
-            and word_b in sinr_vec.vocab
-            and word_c in sinr_vec.vocab
-            and expected in sinr_vec.vocab):
+        if (word_a in _vocab_index(sinr_vec) 
+            and word_b in _vocab_index(sinr_vec)
+            and word_c in _vocab_index(sinr_vec)
+            and expected in _vocab_index(sinr_vec)):
             valid_analogies.append(line)
 
     total_analogies = 0
@@ -557,10 +566,10 @@ def eval_analogy_by_category_k(sinr_vec, dataset, analogy_func, k=1):
             if len(words) != 4:
                 continue
             word_a, word_b, word_c, expected = [w.lower() for w in words]
-            if (word_a in sinr_vec.vocab and 
-                word_b in sinr_vec.vocab and 
-                word_c in sinr_vec.vocab and 
-                expected in sinr_vec.vocab):
+            if (word_a in _vocab_index(sinr_vec) and 
+                word_b in _vocab_index(sinr_vec) and 
+                word_c in _vocab_index(sinr_vec) and 
+                expected in _vocab_index(sinr_vec)):
                 categories[current_category].append((word_a, word_b, word_c, expected))
 
     results = {}
@@ -672,7 +681,7 @@ def eval_similarity(sinr_vec, dataset, print_missing=True):
     scores = list()
     cosine_sim = list()
     
-    vocab = sinr_vec.vocab
+    vocab = _vocab_index(sinr_vec)
     missing_words = list()
     
     # Mean vector
@@ -765,7 +774,7 @@ def compute_direct_bias_sinr(sinr_vec, word_list, gender_direction, c=1):
     Returns:  
         float: Direct bias value.
     """
-    word_vectors = [sinr_vec.get_my_vector(word) for word in word_list if word in sinr_vec.vocab]
+    word_vectors = [sinr_vec.get_my_vector(word) for word in word_list if word in _vocab_index(sinr_vec)]
     if not word_vectors:
         return 0.0
     word_vectors = np.array(word_vectors)
@@ -817,11 +826,11 @@ def compute_analogy_sparse_normalized(sinr_vec, word_a, word_b, word_c, n=100):
     :return: best predicted word of the dataset (word D) or None if not in the vocab.
     :rtype: string
     """
-    if word_a in sinr_vec.vocab and word_b in sinr_vec.vocab and word_c in sinr_vec.vocab:
+    if word_a in _vocab_index(sinr_vec) and word_b in _vocab_index(sinr_vec) and word_c in _vocab_index(sinr_vec):
 
-        vector_a = sinr_vec.vectors[sinr_vec.vocab.index(word_a)].toarray().flatten()
-        vector_b = sinr_vec.vectors[sinr_vec.vocab.index(word_b)].toarray().flatten()
-        vector_c = sinr_vec.vectors[sinr_vec.vocab.index(word_c)].toarray().flatten()
+        vector_a = sinr_vec.vectors[_vocab_index(sinr_vec)[word_a]].toarray().flatten()
+        vector_b = sinr_vec.vectors[_vocab_index(sinr_vec)[word_b]].toarray().flatten()
+        vector_c = sinr_vec.vectors[_vocab_index(sinr_vec)[word_c]].toarray().flatten()
 
 
         result_vector = vector_c - vector_a + vector_b
@@ -839,7 +848,7 @@ def compute_analogy_sparse_normalized(sinr_vec, word_a, word_b, word_c, n=100):
         #print(f"Sum of dimensions: {np.sum(sparse_vector)}")
 
         similarities = cosine_similarity(sparse_vector.reshape(1, -1), sinr_vec.vectors).flatten()
-        excluded_indices = [sinr_vec.vocab.index(word) for word in [word_a, word_b, word_c]]
+        excluded_indices = [_vocab_index(sinr_vec)[word] for word in [word_a, word_b, word_c]]
         for idx in excluded_indices:
             similarities[idx] = 0
 
@@ -886,21 +895,28 @@ def varnn_from_models(model1, model2, word, k=25, nn1=None, nn2=None):
     :rtype: tuple
 
     """
-    index1 = model1._get_index(word)
-    index2 = model2._get_index(word)
-    
-    if nn1 is None:
-        nn1 = NearestNeighbors(n_neighbors=k, metric='cosine').fit(model1.vectors)
-    if nn2 is None:
-        nn2 = NearestNeighbors(n_neighbors=k, metric='cosine').fit(model2.vectors)
+    if nn1 is not None or nn2 is not None:  # scikit-learn NearestNeighbors given, as before 1.5.0
+        index1 = model1._get_index(word)
+        index2 = model2._get_index(word)
+        if nn1 is None:
+            nn1 = NearestNeighbors(n_neighbors=k, metric='cosine').fit(model1.vectors)
+        if nn2 is None:
+            nn2 = NearestNeighbors(n_neighbors=k, metric='cosine').fit(model2.vectors)
+        _, idxs1 = nn1.kneighbors(model1.vectors[index1])
+        _, idxs2 = nn2.kneighbors(model2.vectors[index2])
+        neighbors1 = set(model1.vocab[i] for i in idxs1.flatten()[1:])
+        neighbors2 = set(model2.vocab[i] for i in idxs2.flatten()[1:])
+        return varnn(neighbors1, neighbors2, k)
+    return _varnn_words(model1, model2, [word], k)[0]
 
-    _, idxs1 = nn1.kneighbors(model1.vectors[index1])
-    _, idxs2 = nn2.kneighbors(model2.vectors[index2])
 
-    neighbors1 = set(model1.vocab[i] for i in idxs1.flatten()[1:])
-    neighbors2 = set(model2.vocab[i] for i in idxs2.flatten()[1:])
-    
-    return varnn(neighbors1, neighbors2, k)
+def _varnn_words(model1, model2, words, k):
+    """varnn of each word, with the k - 1 nearest neighbors of each model computed by blocks of words."""
+    idx1, _ = model1.nearest_neighbors(words, k - 1)
+    idx2, _ = model2.nearest_neighbors(words, k - 1)
+    vocab1, vocab2 = model1.vocab, model2.vocab
+    return [varnn({vocab1[i] for i in row1}, {vocab2[i] for i in row2}, k) for row1, row2 in zip(idx1, idx2)]
+
 
 def varnn_across_models(model1, model2, k=25):
     """Computes varnn for each word is model1 also present in model2
@@ -916,15 +932,8 @@ def varnn_across_models(model1, model2, k=25):
 
     """
     # Determining common vocabulary
-    shared_vocabulary = set(model1.vocab).intersection(set(model2.vocab))
-    
-    nn1 = NearestNeighbors(n_neighbors=k, metric='cosine').fit(model1.vectors)
-    nn2 = NearestNeighbors(n_neighbors=k, metric='cosine').fit(model2.vectors)
-    
-    res = Parallel(n_jobs=-1)(
-        delayed(varnn_from_models)(model1, model2, w, k, nn1, nn2) for w in tqdm(shared_vocabulary, desc="varnn calc", unit="word")
-    )
-    return res
+    shared_vocabulary = list(set(model1.vocab).intersection(set(model2.vocab)))
+    return _varnn_words(model1, model2, shared_vocabulary, k)
 
 def scores_varnn(model1, model2, k=25):
     """Computes mean of pierrejean score on the shared vocabulary of model1 and model2
@@ -1040,7 +1049,7 @@ def vectorizer(sinr_vec, X, y=None):
     
     # Doc to embedding
     for i, doc in enumerate(X):
-        doc_vec = [sinr_vec._get_vector(sinr_vec._get_index(token)) for token in doc if token in sinr_vec.vocab]
+        doc_vec = [sinr_vec._get_vector(sinr_vec._get_index(token)) for token in doc if token in _vocab_index(sinr_vec)]
         if len(doc_vec) == 0:
             indexes.add(i)
         else:

@@ -2,8 +2,8 @@ import pickle as pk
 
 from networkit import Graph, components, community, setNumberOfThreads, getMaxNumberOfThreads, Partition
 import networkit.graphtools as nkg
-from numpy import asarray, where, nonzero, concatenate, repeat, mean, nanmax, int64, shape, delete, nanmean
-from sklearn.neighbors import NearestNeighbors
+from numpy import asarray, where, nonzero, concatenate, repeat, mean, nanmax, shape, delete, nanmean
+import numpy as _np
 from scipy import spatial
 from scipy.sparse import csr_matrix
 import sklearn.preprocessing as skp
@@ -12,12 +12,13 @@ from functools import partialmethod
 from math import ceil, isnan
 import time
 import os
+import warnings
 from itertools import combinations
 
 from . import strategy_loader
 from .logger import logger
 from .nfm import get_nfm_embeddings
-from ._ranking import top_k_indices, bottom_k_indices
+from ._ranking import top_k_indices, bottom_k_indices, top_k_indices_rows
 import re
 from tqdm import tqdm
 from collections import defaultdict
@@ -602,6 +603,16 @@ class NoInterpretabilityException(Exception):
     pass
 
 
+class WordNotInVocabularyError(KeyError, ValueError):
+    """Raised when a word is not in the vocabulary of a model.
+
+    It is a `KeyError`, and also a `ValueError` as `list.index` raised before 1.5.0.
+    """
+
+    def __str__(self):
+        return str(self.args[0]) if self.args else ""
+
+
 class NoVocabularyException(Exception):
     """Raised when no vocabulary was included in the model that was built. One cannot play with words."""
     pass
@@ -996,15 +1007,111 @@ class SINrVectors(object):
         self.labels = True
 
     def set_vectors(self, embeddings):
-        """Set the embedding vectors and initialize nearest neighbors.
+        """Set the embedding vectors.
 
-        :param embeddings: initialize the vectors and build the nearest neighbors data structure using sklearn
+        The normalized vectors used by the nearest neighbors queries are computed on the first query, and again
+        each time `vectors` is replaced.
+
+        :param embeddings: the vectors, one row per object
         :type embeddings: scipy.sparse.csr_matrix
 
         """
         self.vectors = embeddings
-        self.neighbors = NearestNeighbors(n_neighbors=self.n_neighbors, metric='cosine', n_jobs=self.n_jobs).fit(
-            self.vectors)
+
+    # Attributes computed from the others: not saved, rebuilt when needed
+    _TRANSIENT = ("neighbors", "_word_index_cache", "_normed_cache", "_sk_neighbors")
+
+    def _word_index(self):
+        """Dictionary word -> index of the vocabulary, built once, and again when `vocab` is replaced."""
+        cache = self.__dict__.get("_word_index_cache")
+        if cache is None or cache[0] is not self.vocab or cache[1] != len(self.vocab):
+            index = {}
+            for i, word in enumerate(self.vocab):
+                index.setdefault(word, i)  # first occurrence, as list.index
+            cache = (self.vocab, len(self.vocab), index)
+            self._word_index_cache = cache
+        return cache[2]
+
+    def __contains__(self, obj):
+        """Whether `obj` is a word of the vocabulary, or the index of a vector."""
+        if isinstance(obj, (int, _np.integer)):
+            return 0 <= obj < self.vectors.shape[0]
+        return self.labels and obj in self._word_index()
+
+    def _normalized_vectors(self, transposed=False):
+        """Vectors divided by their L2 norm (CSR), computed once, and again when `vectors` is replaced.
+
+        :param transposed: return the transposed matrix (CSR as well), computed on first request
+        """
+        cache = self.__dict__.get("_normed_cache")
+        if cache is None or cache[0] is not self.vectors:
+            cache = [self.vectors, skp.normalize(csr_matrix(self.vectors, dtype=float), norm="l2"), None]
+            self._normed_cache = cache
+        if transposed:
+            if cache[2] is None:
+                cache[2] = cache[1].T.tocsr()
+            return cache[2]
+        return cache[1]
+
+    @property
+    def neighbors(self):
+        """A scikit-learn `NearestNeighbors` fitted on the vectors (deprecated, built on first access).
+
+        Use `most_similar` or `nearest_neighbors`, which give the same neighbors much faster.
+        """
+        warnings.warn("SINrVectors.neighbors is deprecated: use most_similar or nearest_neighbors",
+                      DeprecationWarning, stacklevel=2)
+        cache = self.__dict__.get("_sk_neighbors")
+        if cache is None or cache[0] is not self.vectors:
+            from sklearn.neighbors import NearestNeighbors
+            cache = (self.vectors, NearestNeighbors(n_neighbors=self.n_neighbors, metric='cosine',
+                                                    n_jobs=self.n_jobs).fit(self.vectors))
+            self._sk_neighbors = cache
+        return cache[1]
+
+    @neighbors.setter
+    def neighbors(self, value):
+        pass  # computed from the vectors; assignments (as in models saved before 1.5.0) are ignored
+
+    def nearest_neighbors(self, objs, k=None, exclude_self=True, batch_size=None):
+        """Nearest neighbors of several objects, by cosine similarity of their vectors.
+
+        Similarities are computed by blocks of queries, so that memory stays bounded (about 80 MB per block).
+
+        :param objs: words or indices
+        :type objs: list
+        :param k: number of neighbors per object, defaults to `n_neighbors` - 1
+        :type k: int, optional
+        :param exclude_self: whether an object is excluded from its own neighbors, defaults to True
+        :type exclude_self: bool, optional
+        :param batch_size: number of queries per block, defaults to about 10 million similarities per block
+        :type batch_size: int, optional
+        :returns: indices and similarities of the neighbors, two arrays of shape (len(objs), k), by decreasing
+            similarity and, between equal similarities, increasing index
+        :rtype: tuple(numpy.ndarray, numpy.ndarray)
+        """
+        rows = _np.asarray([self._get_index(obj) for obj in objs], dtype=_np.intp)
+        normed = self._normalized_vectors()
+        n = normed.shape[0]
+        if k is None:
+            k = self.n_neighbors - 1
+        k = max(0, min(int(k), n - 1 if exclude_self else n))
+        if batch_size is None:
+            batch_size = max(1, 10_000_000 // max(n, 1))
+        indices = _np.empty((len(rows), k), dtype=_np.intp)
+        similarities = _np.empty((len(rows), k))
+        for start in range(0, len(rows), batch_size):
+            block = rows[start:start + batch_size]
+            if len(block) < 8:  # a few queries: sparse @ sparse reads only the dimensions active in the queries
+                sims = (normed[block] @ self._normalized_vectors(transposed=True)).toarray()
+            else:  # many queries: sparse @ dense, faster per query
+                sims = _np.ascontiguousarray((normed @ normed[block].toarray().T).T)  # (block, n)
+            if exclude_self:
+                sims[_np.arange(len(block)), block] = -_np.inf
+            top = top_k_indices_rows(sims, k)
+            indices[start:start + len(block)] = top
+            similarities[start:start + len(block)] = _np.take_along_axis(sims, top, axis=1)
+        return indices, similarities
 
     def set_np(self, np):
         """Set the embedding matrix.
@@ -1109,7 +1216,7 @@ class SINrVectors(object):
         :rtype: int
         """
         
-        vec = self.vectors.getrow(self.vocab.index(obj))
+        vec = self.vectors.getrow(self._get_index(obj))
         return vec.nnz
         
     def remove_communities_dim_nnz(self, threshold_min = None, threshold_max = None):
@@ -1319,25 +1426,32 @@ class SINrVectors(object):
         :returns: the index of the object
 
         """
-        if type(obj) is int or type(obj) is int64:
+        if isinstance(obj, (int, _np.integer)):
+            return int(obj)
+        if not self.labels:
             return obj
-        index = self.vocab.index(obj) if self.labels else obj
-        return index   
-        
-    def most_similar(self, obj):
+        try:
+            return self._word_index()[obj]
+        except KeyError:
+            raise WordNotInVocabularyError(f"{obj!r} is not in the vocabulary of the model {self.name!r}") from None
+
+    def most_similar(self, obj, topn=None):
         """Get the most similar objects of the one passed as a parameter using the cosine of their vectors.
 
         :param obj: the object for which to fetch the nearest neighbors
         :type obj: int or str
+        :param topn: number of neighbors, defaults to `n_neighbors` - 1
+        :type topn: int, optional
+        :returns: the neighbors by decreasing similarity (rounded to 2 decimals) and, between equal similarities,
+            increasing index; the object itself is excluded
+        :rtype: dict
 
         """
         index = self._get_index(obj)
-
-        distances, neighbor_idx = self.neighbors.kneighbors(self.vectors[index, :], return_distance=True)
-        # print(similarities, neighbor_idx)
+        neighbor_idx, similarities = self.nearest_neighbors([index], topn)
         return {"object ": obj,
-                "neighbors ": [(self.vocab[nbr] if self.labels else nbr, round(1 - dist, 2)) for dist, nbr in
-                               list(zip(distances.flatten(), neighbor_idx.flatten()))[1::]]}
+                "neighbors ": [(self.vocab[nbr] if self.labels else nbr, round(float(sim), 2)) for nbr, sim in
+                               zip(neighbor_idx[0], similarities[0])]}
 
     def _get_vector(self, idx, row=True):
         """Returns a list from the csr matrix
@@ -1728,6 +1842,8 @@ class SINrVectors(object):
             f = open(self.name + '.pk', 'rb')
         tmp_dict = pk.load(f)
         f.close()
+        for key in self._TRANSIENT:  # e.g. the NearestNeighbors saved with the models before 1.5.0
+            tmp_dict.pop(key, None)
         self.__dict__.update(tmp_dict)
 
     def save(self, path=None):
@@ -1741,7 +1857,8 @@ class SINrVectors(object):
             f = open(path, 'wb')
         else:
             f = open(self.name + '.pk', 'wb')
-        pk.dump(self.__dict__, f, 2)
+        state = {key: value for key, value in self.__dict__.items() if key not in self._TRANSIENT}
+        pk.dump(state, f, 2)
         f.close()
 
     def get_my_vector(self, obj, row=True):
