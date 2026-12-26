@@ -30,16 +30,24 @@ jobs:
   tests:
     name: tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30  # running time; a job waiting for a runner is not counted
     strategy:
       fail-fast: false
       matrix:
         os: [ ubuntu-latest ]
         python-version: [ "3.10", "3.11", "3.12", "3.13" ]
-        include:
-          - { os: macos-latest, python-version: "3.10" }
-          - { os: macos-latest, python-version: "3.13" }
-          - { os: windows-latest, python-version: "3.10" }
-          - { os: windows-latest, python-version: "3.13" }
+        # macOS: macos-26 (networkit 11.2.2 has macOS wheels for macOS 26 ARM only), named rather than macos-latest
+        # so that it does not move with GitHub's migrations. Its runners are often not acquired within 15 minutes:
+        # one macOS job per pull request, both versions on pushes, weekly and on demand.
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request' && '[
+            {"os": "macos-26", "python-version": "3.13"},
+            {"os": "windows-latest", "python-version": "3.10"},
+            {"os": "windows-latest", "python-version": "3.13"}]' || '[
+            {"os": "macos-26", "python-version": "3.10"},
+            {"os": "macos-26", "python-version": "3.13"},
+            {"os": "windows-latest", "python-version": "3.10"},
+            {"os": "windows-latest", "python-version": "3.13"}]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
