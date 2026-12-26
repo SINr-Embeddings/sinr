@@ -68,3 +68,28 @@ packages = ["sinr"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["network: tests that download data (evaluation datasets, spaCy models)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["notebooks", "docs", "test.py"]  # test.py: DirectedLouvain experiment script, not part of the package
+
+[tool.ruff.lint]
+# Rules that catch bugs, enforced by the CI. Style rules (formatting, imports order, pyupgrade...) will be
+# introduced by a dedicated clean-up pull request to keep functional diffs readable.
+select = [
+    "E9",       # syntax errors
+    "F",        # pyflakes: undefined names, unused imports and variables, redefinitions
+    "B006",     # mutable default arguments
+    "PLE",      # pylint errors
+    "PLW0127",  # self-assignment
+    "PLW0133",  # exception created but not raised
+    "PLW0177",  # comparison with NaN
+    "W605",     # invalid escape sequence (SyntaxWarning since Python 3.12)
+]
+
+[tool.codespell]
+skip = "*.json,*.txt,*.ipynb,*.pk,*.pkl,*.npz,*.gz,docs/_build,notebooks,tests/data,paper.bib"
+# coo: scipy sparse format; langage: public parameter name of fetch_analogy; abd, sting: words of test data;
+# algorithmes: French text of the README
+ignore-words-list = "coo,langage,abd,sting,algorithmes"

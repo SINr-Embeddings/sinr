@@ -3,11 +3,9 @@
 python -m sinr.tests.test_sinr_distRatio
 """
 
-import pytest
 import unittest
 
 import sinr.graph_embeddings as ge
-import urllib.request
 import os
 
 

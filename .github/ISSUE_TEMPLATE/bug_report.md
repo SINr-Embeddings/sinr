@@ -26,7 +26,7 @@ If applicable, add screenshots to help explain your problem.
 **Desktop (please complete the following information):**
  - OS: [e.g. Ubuntu]
  - Python version [e.g. 3.9]
- - [] Conda environnement and version [e.g. 22.11.1]
+ - [] Conda environment and version [e.g. 22.11.1]
 
 
 **Additional context**

@@ -3,14 +3,12 @@
 #146 (SINr.run), #147 (matching of communities, transfer determinism), #149 (graph construction with
 networkit >= 11.1).
 """
-import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
 import networkit as nk
-import numpy as np
 import pytest
 
 import sinr.graph_embeddings as ge

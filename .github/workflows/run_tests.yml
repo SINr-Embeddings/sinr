@@ -1,40 +1,101 @@
-# This workflow will install Python dependencies, run tests and lint with a single version of Python
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-python
-
+# Lint, then tests on Linux, macOS and Windows for every supported Python version, plus one job with the
+# minimal versions declared in pyproject.toml. Tests that download data (marker `network`) run weekly and on demand.
 name: Run-tests
 
 on:
   push:
-    branches: [ "main", "dev", "24-workflow-for-tests" ]
-  pull_request:
     branches: [ "main", "dev" ]
+  pull_request:  # every pull request, including stacked ones that do not target main or dev
+  schedule:
+    - cron: "0 4 * * 1"  # Mondays 04:00 UTC: tests that download data
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
-
+  lint:
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v3
-    - name: Set up Python 3.10
-      uses: actions/setup-python@v3
-      with:
-        python-version: "3.10"
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install flake8
-        pip install -e ".[all,dev]"
-        pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl #python -m spacy download en_core_web_sm
-    - name: Lint with flake8
-      run: |
-        # stop the build if there are Python syntax errors or undefined names
-        flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-        # exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
-        flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
-    - name: Test with pytest
-      run: |
-        pytest
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: pre-commit/action@v3.0.1  # ruff, codespell and file checks, see .pre-commit-config.yaml
+
+  tests:
+    name: tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30  # running time; a job waiting for a runner is not counted
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest ]
+        python-version: [ "3.10", "3.11", "3.12", "3.13" ]
+        # macOS: macos-26 (networkit 11.2.2 has macOS wheels for macOS 26 ARM only), named rather than macos-latest
+        # so that it does not move with GitHub's migrations. Its runners are often not acquired within 15 minutes:
+        # one macOS job per pull request, both versions on pushes, weekly and on demand.
+        include: >-
+          ${{ fromJSON(github.event_name == 'pull_request' && '[
+            {"os": "macos-26", "python-version": "3.13"},
+            {"os": "windows-latest", "python-version": "3.10"},
+            {"os": "windows-latest", "python-version": "3.13"}]' || '[
+            {"os": "macos-26", "python-version": "3.10"},
+            {"os": "macos-26", "python-version": "3.13"},
+            {"os": "windows-latest", "python-version": "3.10"},
+            {"os": "windows-latest", "python-version": "3.13"}]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[all,dev]"
+      - name: Install the spaCy model used by the preprocessing tests
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: python -m spacy download en_core_web_sm
+      - name: Show versions
+        run: pip list
+      - name: Test
+        run: pytest -m "not network" -ra
+
+  lowest-dependencies:
+    # Lower bounds of pyproject.toml, so that they stay true. Latest versions are covered by the matrix above.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - uses: astral-sh/setup-uv@v6
+      - name: Install the minimal versions
+        run: |
+          uv venv
+          uv pip install --resolution lowest-direct -e ".[all,dev]"
+          uv pip list
+      - name: Test
+        run: .venv/bin/python -m pytest -m "not network" -ra
+
+  network:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[all,dev]"
+          python -m spacy download en_core_web_sm
+      - name: Test
+        run: pytest -m network -ra

@@ -2,8 +2,6 @@
 import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse import diags
-from scipy.sparse import dok_matrix, triu, tril
-from sklearn.metrics import pairwise_distances
 
 
 def _as_diag(px, alpha):
