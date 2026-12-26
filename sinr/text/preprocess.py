@@ -10,6 +10,7 @@ from ..logger import logger
 
 import re
 from collections import Counter
+from itertools import chain
 
 
 class Corpus:
@@ -184,101 +185,97 @@ def extract_text(corpus_path, exceptions_path=None, lemmatize=True, stop_words=F
     :returns: text (list(list(str))): A list of documents containing words
 
     """
-    exclude_pos = [] if exclude_pos is None else exclude_pos
-    exclude_en = [] if exclude_en is None else exclude_en
-    dict_filt = [] if dict_filt is None else dict_filt
-    corpus_file = open_corpus(corpus_path)
-    text = corpus_file.read().splitlines()
+    exclude_pos = set() if exclude_pos is None else set(exclude_pos)
+    exclude_en = set() if exclude_en is None else set(exclude_en)
+    dict_filt = set() if dict_filt is None else set(dict_filt)
     out = []
     pattern = re.compile(r"<text[^<>]*\"\>{1}")
     stop_words, number, punct, alpha = str(stop_words), str(number), str(punct), str(alpha)
     document = []
-    
+    # One object per distinct word: the documents hold references to it instead of copies (memory)
+    pool = {}
+    intern = pool.setdefault
+
     if en != "chunking" and en != "tagging" and en != "deleting" :
         logger.info(f"No correct option for en was provided: {en} is not valid. en option was thus set to chunking")
         en = "chunking"
-        
-    if exceptions_path != None :
-        exceptions_file = open_corpus(exceptions_path)
-        exceptions = exceptions_file.read().splitlines()
-        if lower_words:
-            exceptions = set([w.lower() for w in exceptions])
-    else : 
-        exceptions = []
-        
-    for line in tqdm(text, total=len(text)):
-        if line.startswith("<s>"):
-            document = []
-        elif line.startswith("</s>"):
-            if len(document) > min_length_doc:
-                out.append(document)
-        elif len(pattern.findall(line)) > 0:
-            pass
-        else:
-            listline = line.split("\t")
-            if len(listline) == 10:
-                for i in listline:
-                    if bool(re.match('^\t\t', str(i))):
-                        continue
-                token, lemma, pos, ent_iob, ent_type, is_punct, is_stop, is_alpha, is_digit, like_num = line.split("\t")
-                if lower_words:
-                    token_ = token.lower()
-                    lemma_ = lemma.lower()
+
+    if exceptions_path is not None:
+        with open_corpus(exceptions_path) as exceptions_file:
+            exceptions = exceptions_file.read().splitlines()
+        exceptions = {w.lower() for w in exceptions} if lower_words else set(exceptions)
+    else :
+        exceptions = set()
+
+    if with_lemma_pos:
+        def format_token(word, pos_tag):
+            word_pos = f"{word}_#{pos_tag}"
+            return intern(word_pos, word_pos)
+    else:
+        def format_token(word, pos_tag):
+            return intern(word, word)
+
+    # The corpus is read line by line, not loaded whole (PERF-11); splitting each line again keeps the line breaks
+    # of str.splitlines (\r, \x85, \u2028...), used when the whole file was read
+    with open_corpus(corpus_path) as corpus_file:
+        for raw_line in tqdm(corpus_file, unit=" lines"):
+            for line in raw_line.splitlines():
+                if line.startswith("<s>"):
+                    document = []
+                elif line.startswith("</s>"):
+                    if len(document) > min_length_doc:
+                        out.append(document)
+                elif "<text" in line and pattern.search(line):
+                    pass
                 else:
-                    token_ = token
-                    lemma_ = lemma
-                if not lemmatize:
-                    lemma_ = token_
-                    
-                def format_token(word, pos_tag):
-                    if with_lemma_pos:
-                        return f"{word}_#{pos_tag}"
+                    listline = line.split("\t")
+                    if len(listline) != 10:
+                        continue
+                    token, lemma, pos, ent_iob, ent_type, is_punct, is_stop, is_alpha, is_digit, like_num = listline
+                    if lower_words:
+                        token_ = token.lower()
+                        lemma_ = lemma.lower()
                     else:
-                        return word
-                
-                if token_ in exceptions : 
-                    document.append(format_token(token_, pos))
-                else :
-                    if stop_words == is_stop and is_punct == punct and is_digit == number and like_num == number and not pos in exclude_pos and not ent_type in exclude_en and (alpha == is_alpha or ent_type != "None"):
+                        token_ = token
+                        lemma_ = lemma
+                    if not lemmatize:
+                        lemma_ = token_
+
+                    if token_ in exceptions :
+                        document.append(format_token(token_, pos))
+                    elif stop_words == is_stop and is_punct == punct and is_digit == number and like_num == number \
+                            and pos not in exclude_pos and ent_type not in exclude_en \
+                            and (alpha == is_alpha or ent_type != "None"):
                         if exclude_en and ent_iob != "None":
                             pass
-                        else:
-                            if ent_type != "None" and len(lemma_) > 1:
-                                if en == "chunking" :
-                                    document.append(format_token(token_, pos))
-                                elif en == "tagging" :
-                                    document.append(format_token(ent_type, pos))  
-                                elif en == "deleting" :
-                                    pass
-                            elif len(lemma) > min_length_word:
-                                if len(dict_filt) > 0:
-                                    if lemma_ in dict_filt:
-                                        document.append(format_token(lemma_, pos))
-                                else:
-                                    document.append(format_token(lemma_, pos))
-                    else:
-                        pass
-            else:
-                continue
+                        elif ent_type != "None" and len(lemma_) > 1:
+                            if en == "chunking" :
+                                document.append(format_token(token_, pos))
+                            elif en == "tagging" :
+                                document.append(format_token(ent_type, pos))
+                        elif len(lemma) > min_length_word:
+                            if not dict_filt or lemma_ in dict_filt:
+                                document.append(format_token(lemma_, pos))
+    del pool
     if min_freq > 1:
-        counts = Counter([word for sent in out for word in sent])
+        counts = Counter(chain.from_iterable(out))
         if with_lemma_pos:
-            exceptions_check = set()
-            for exc in exceptions:
-                exceptions_check.add(exc)
-                exceptions_check.add(f"{exc}_#")
-            
-            accepted_tokens = {word for word, count in counts.items() if count >= min_freq}
-            out = [[word for word in sent if word in accepted_tokens or 
-                   any(word.startswith(f"{exc}_#") for exc in exceptions) or word in exceptions] 
-                   for sent in out]
-        else :
-            accepted_tokens = {word for word, count in counts.items() if count >= min_freq}
-            out = [[word for word in sent if word in accepted_tokens or word in exceptions] for sent in out]
-            # line = corpus.readline().rstrip()
-            # x+=1
+            def is_exception(word):
+                # word.startswith(f"{exc}_#") for an exception exc: test the prefix before each "_#"
+                start = word.find("_#")
+                while start != -1:
+                    if word[:start] in exceptions:
+                        return True
+                    start = word.find("_#", start + 1)
+                return word in exceptions
+        else:
+            def is_exception(word):
+                return word in exceptions
+        accepted_tokens = {word for word, count in counts.items() if count >= min_freq or is_exception(word)}
+        out = [[word for word in sent if word in accepted_tokens] for sent in out]
     return out
-        
+
+
 def open_corpus(corpus_path):
     """
 
@@ -291,5 +288,5 @@ def open_corpus(corpus_path):
         corpus_file = corpus_path.open("r", encoding="utf-8")
     else:
         raise TypeError(
-            f"Path to corpus : corpus_path must be of type int or pathlib.Path. Provided corpus_path type is {corpus_path.type}")
+            f"Path to corpus : corpus_path must be of type str or pathlib.Path. Provided corpus_path type is {type(corpus_path).__name__}")
     return corpus_file

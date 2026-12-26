@@ -169,3 +169,17 @@ scale M (NR) takes 51.8 MB instead of 103.3 MB.
 
 With `remove_communities_dim_nnz(threshold_max=2000)`, which keeps 772 of 1,445 dimensions: 12.0 s → 0.03 s,
 with identical vectors, communities and membership. All outputs of `compare_outputs.py dump` are identical.
+
+### Reading the corpus line by line (#167)
+
+`results/ab_extract_M.json` and `ab_extract_L.json`: the branch of #167 against the one of #165, 2 rounds, idle
+machine.
+
+| Scale | Before | After | Peak memory |
+|---|---|---|---|
+| M (OANC, 733 MB VRT) | 68.1 s | 14.2 s | 3,496 MB → 261 MB |
+| L (BNC sample) | 61.6 s | 12.7 s | 2,276 MB → 195 MB |
+
+The remaining memory is the output (the documents). The output is identical to the previous version with the default
+options and with `with_lemma_pos`, exceptions, `lemmatize=False`, `en="tagging"` and `stop_words=True` on M, and
+for 288 combinations of options on the test sample.

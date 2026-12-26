@@ -1,0 +1,37 @@
+{
+ "scale": "M",
+ "results": {
+  "old": {
+   "extract_text": [
+    {
+     "stage": "extract_text",
+     "seconds": 69.236,
+     "peak_mb": 3495.5,
+     "rss_before_mb": 42.6
+    },
+    {
+     "stage": "extract_text",
+     "seconds": 68.116,
+     "peak_mb": 3495.5,
+     "rss_before_mb": 42.5
+    }
+   ]
+  },
+  "new": {
+   "extract_text": [
+    {
+     "stage": "extract_text",
+     "seconds": 14.225,
+     "peak_mb": 261.0,
+     "rss_before_mb": 42.6
+    },
+    {
+     "stage": "extract_text",
+     "seconds": 14.386,
+     "peak_mb": 261.1,
+     "rss_before_mb": 42.6
+    }
+   ]
+  }
+ }
+}
