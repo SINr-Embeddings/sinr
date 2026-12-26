@@ -139,3 +139,19 @@ most_similar, stereotypes, evaluations, sparsify, dimension filter, VarNN on S),
 transferred vectors on M: 492 values (0.022 %) differ because of the fix of #147. With the latest
 dependencies (numpy 2.5, networkit 11.3), sparsify and stereotypes only differ by items tied at the
 boundary of a top-k (numpy 2.x breaks ties differently in argpartition).
+
+### Word lookups, nearest neighbors and VarNN (#163)
+
+`results/ab_lot2_M.json` (2 rounds) and `results/ab_lot2_varnn_M.json` (1 round): the branch of #163
+against the one of #162, scale M, Python 3.11, numpy 1.26, idle machine. Best round of each version.
+
+| Stage | Before | After | Speed-up | Peak memory |
+|---|---|---|---|---|
+| varnn | 837.8 s | 40.0 s | ×21 | 21 MB → 231 MB |
+| most_similar (1,000 queries) | 39.9 s | 1.8 s | ×22 | 168 MB → 54 MB |
+| eval_similarity | 0.95 s | 0.23 s | ×4.2 | 15 MB → 40 MB |
+| stereotypes, sparsify, dim_filter, dist_ratio | | | ×1.0 | unchanged |
+
+Outputs of `compare_outputs.py dump --varnn` are identical, except the VarNN score (0.548910 →
+0.548913): neighbors with a similarity of 0 are now taken by increasing index. A saved model of
+scale M (NR) takes 51.8 MB instead of 103.3 MB.

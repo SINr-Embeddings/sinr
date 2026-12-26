@@ -1,0 +1,25 @@
+{
+ "scale": "M",
+ "results": {
+  "old": {
+   "varnn": [
+    {
+     "stage": "varnn",
+     "seconds": 837.77,
+     "peak_mb": 21.3,
+     "rss_before_mb": 739.4
+    }
+   ]
+  },
+  "new": {
+   "varnn": [
+    {
+     "stage": "varnn",
+     "seconds": 40.004,
+     "peak_mb": 230.6,
+     "rss_before_mb": 621.7
+    }
+   ]
+  }
+ }
+}
