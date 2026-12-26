@@ -49,6 +49,17 @@ Install
 Preprocessing with spaCy also requires a language model, for instance
 ``python -m spacy download en_core_web_sm``.
 
+On macOS before 26, recent versions of Networkit (11.2.2 and later) have no
+pre-built wheel, and building one from source fails unless ``libomp`` is
+installed. Ask pip for a pre-built wheel: it then takes the latest Networkit
+version that has one for your system (11.1 to 11.2.1 on macOS 14 and 15).
+
+.. code:: bash
+
+   pip install --only-binary networkit sinr
+
+Or install ``libomp`` (``brew install libomp``) and let pip build Networkit.
+
 Usage example
 --------------
 
