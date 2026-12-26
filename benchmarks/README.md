@@ -155,3 +155,17 @@ against the one of #162, scale M, Python 3.11, numpy 1.26, idle machine. Best ro
 Outputs of `compare_outputs.py dump --varnn` are identical, except the VarNN score (0.548910 →
 0.548913): neighbors with a similarity of 0 are now taken by increasing index. A saved model of
 scale M (NR) takes 51.8 MB instead of 103.3 MB.
+
+### Sparsify, dimension filter and reading of dimensions (#165)
+
+`results/ab_lot2b_M.json`: the branch of #165 against the one of #163, scale M, 2 rounds, idle machine.
+
+| Stage | Before | After | Speed-up | Peak memory |
+|---|---|---|---|---|
+| stereotypes | 25.3 s | 0.40 s | ×63 | 0.4 MB → 14 MB |
+| sparsify | 15.8 s | 0.71 s | ×22 | 4.5 MB → 130 MB |
+| dim_filter (threshold of the benchmark, no dimension removed) | 12.4 s | 0.08 s | ×159 | 383 MB → 103 MB |
+| dist_ratio | 37.3 s | 3.07 s | ×12 | 0.5 MB → 15 MB |
+
+With `remove_communities_dim_nnz(threshold_max=2000)`, which keeps 772 of 1,445 dimensions: 12.0 s → 0.03 s,
+with identical vectors, communities and membership. All outputs of `compare_outputs.py dump` are identical.

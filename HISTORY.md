@@ -57,6 +57,8 @@ Windows with Python 3.10 to 3.13.
   with `ValueError: matmul: dimension mismatch` (#149).
 - On Windows, corpora, evaluation datasets and word2vec files were read with the system encoding instead of UTF-8,
   so that `extract_text` failed on UTF-8 corpora (#160).
+- `remove_communities_dim_nnz` now filters the NP matrix too, which stayed with all its dimensions and was no longer
+  aligned with the vectors (#165).
 - Bugs found by static analysis (#155): an error that was never raised in `fetch_SimLex`, a comparison with NaN that
   was always true in `dim_nnz_thresholds`, mutable default arguments in `vectorizer`, `clf_score` and
   `extract_text`, an invalid escape sequence in `fetch_analogy`.
@@ -71,6 +73,9 @@ Measured on a sample of OANC, compared with 1.4.2 (see `benchmarks/README.md`):
 - `import sinr.graph_embeddings`: 0.72 s instead of 1.19 s, as optional dependencies are imported on first use.
 - VarNN (`scores_varnn`, `varnn_across_models`): 40 s instead of 14 min, as neighbors are computed by blocks of
   words (#163).
+- Interpretability and post-processing (#165): stereotypes and descriptors 63 times faster, DistRatio 12 times
+  (3 s instead of 37 s), `sparsify` 22 times (0.7 s instead of 16 s, it was quadratic in the vocabulary),
+  `remove_communities_dim_nnz` 0.03 s instead of 12 s, without densifying the matrix (383 MB peak before).
 - `most_similar`: 1.8 ms instead of 40 ms per query; `eval_similarity` and the analogy helpers: 4 times faster, with
   a dictionary of the vocabulary instead of `list.index` (#163).
 

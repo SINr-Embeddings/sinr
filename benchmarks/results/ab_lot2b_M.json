@@ -1,0 +1,121 @@
+{
+ "scale": "M",
+ "results": {
+  "old": {
+   "stereotypes": [
+    {
+     "stage": "stereotypes",
+     "seconds": 26.098,
+     "peak_mb": 0.4,
+     "rss_before_mb": 391.4
+    },
+    {
+     "stage": "stereotypes",
+     "seconds": 25.284,
+     "peak_mb": 0.4,
+     "rss_before_mb": 388.7
+    }
+   ],
+   "sparsify": [
+    {
+     "stage": "sparsify",
+     "seconds": 15.834,
+     "peak_mb": 3.2,
+     "rss_before_mb": 391.1
+    },
+    {
+     "stage": "sparsify",
+     "seconds": 16.077,
+     "peak_mb": 4.5,
+     "rss_before_mb": 389.9
+    }
+   ],
+   "dim_filter": [
+    {
+     "stage": "dim_filter",
+     "seconds": 12.427,
+     "peak_mb": 382.7,
+     "rss_before_mb": 389.7
+    },
+    {
+     "stage": "dim_filter",
+     "seconds": 12.412,
+     "peak_mb": 382.7,
+     "rss_before_mb": 389.0
+    }
+   ],
+   "dist_ratio": [
+    {
+     "stage": "dist_ratio",
+     "seconds": 37.422,
+     "peak_mb": 0.5,
+     "rss_before_mb": 405.4
+    },
+    {
+     "stage": "dist_ratio",
+     "seconds": 37.284,
+     "peak_mb": 0.5,
+     "rss_before_mb": 407.7
+    }
+   ]
+  },
+  "new": {
+   "stereotypes": [
+    {
+     "stage": "stereotypes",
+     "seconds": 0.401,
+     "peak_mb": 2.6,
+     "rss_before_mb": 393.9
+    },
+    {
+     "stage": "stereotypes",
+     "seconds": 0.404,
+     "peak_mb": 14.4,
+     "rss_before_mb": 389.4
+    }
+   ],
+   "sparsify": [
+    {
+     "stage": "sparsify",
+     "seconds": 0.705,
+     "peak_mb": 129.9,
+     "rss_before_mb": 391.4
+    },
+    {
+     "stage": "sparsify",
+     "seconds": 0.705,
+     "peak_mb": 129.9,
+     "rss_before_mb": 388.9
+    }
+   ],
+   "dim_filter": [
+    {
+     "stage": "dim_filter",
+     "seconds": 0.079,
+     "peak_mb": 91.1,
+     "rss_before_mb": 389.3
+    },
+    {
+     "stage": "dim_filter",
+     "seconds": 0.078,
+     "peak_mb": 103.0,
+     "rss_before_mb": 389.0
+    }
+   ],
+   "dist_ratio": [
+    {
+     "stage": "dist_ratio",
+     "seconds": 3.07,
+     "peak_mb": 15.1,
+     "rss_before_mb": 405.8
+    },
+    {
+     "stage": "dist_ratio",
+     "seconds": 3.175,
+     "peak_mb": 14.5,
+     "rss_before_mb": 405.0
+    }
+   ]
+  }
+ }
+}

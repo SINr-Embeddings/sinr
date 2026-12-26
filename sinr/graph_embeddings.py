@@ -2,10 +2,10 @@ import pickle as pk
 
 from networkit import Graph, components, community, setNumberOfThreads, getMaxNumberOfThreads, Partition
 import networkit.graphtools as nkg
-from numpy import asarray, where, nonzero, concatenate, repeat, mean, nanmax, shape, delete, nanmean
+from numpy import asarray, where, nonzero, mean, nanmax, nanmean
 import numpy as _np
 from scipy import spatial
-from scipy.sparse import csr_matrix
+from scipy.sparse import csr_matrix, csc_matrix
 import sklearn.preprocessing as skp
 from random import randint
 from functools import partialmethod
@@ -1019,7 +1019,26 @@ class SINrVectors(object):
         self.vectors = embeddings
 
     # Attributes computed from the others: not saved, rebuilt when needed
-    _TRANSIENT = ("neighbors", "_word_index_cache", "_normed_cache", "_sk_neighbors")
+    _TRANSIENT = ("neighbors", "_word_index_cache", "_normed_cache", "_sk_neighbors", "_csc_cache")
+
+    def _csc_vectors(self):
+        """The vectors stored by column (CSC), to read dimensions; computed once, and again when `vectors` is
+        replaced."""
+        cache = self.__dict__.get("_csc_cache")
+        if cache is None or cache[0] is not self.vectors:
+            csc = csc_matrix(self.vectors)
+            csc.sum_duplicates()
+            cache = (self.vectors, csc)
+            self._csc_cache = cache
+        return cache[1]
+
+    def _get_column(self, idx):
+        """Dense column `idx` of the vectors, read from the CSC copy."""
+        csc = self._csc_vectors()
+        start, end = csc.indptr[idx], csc.indptr[idx + 1]
+        column = _np.zeros(csc.shape[0], dtype=csc.dtype)
+        column[csc.indices[start:end]] = csc.data[start:end]
+        return column
 
     def _word_index(self):
         """Dictionary word -> index of the vocabulary, built once, and again when `vocab` is replaced."""
@@ -1145,46 +1164,20 @@ class SINrVectors(object):
         
         """
     
-        data = list()
-        rows = list()
-        cols = list()
-    
-        m_shape = self.vectors.get_shape()
-    
-        if not self.vectors.has_sorted_indices:
-            self.vectors.sort_indices()
-    
-        for i_row in tqdm(range(m_shape[0]), desc="vectors to sparsify"):  
-    
-            if(i_row == 0):
-                # data/indices of the first line
-                data_row = self.vectors.data[ 0 : self.vectors.indptr[1] - self.vectors.indptr[0]]
-                indices_row = self.vectors.indices[ 0 : self.vectors.indptr[1] - self.vectors.indptr[0]]
-            else :
-                # data/indices of a line : data/indices[indptr[line] - indptr[0] : indptr[next_line] - indptr[0]]
-                data_row = self.vectors.data[self.vectors.indptr[i_row] - self.vectors.indptr[0] : 
-                                            self.vectors.indptr[i_row + 1] - self.vectors.indptr[0]]
-                indices_row = self.vectors.indices[self.vectors.indptr[i_row] - self.vectors.indptr[0] : 
-                                                    self.vectors.indptr[i_row + 1] - self.vectors.indptr[0]]
-                
-            # data are sorted if the number of activated dimensions is more than k
-            # we save the top k dimensions 
-            # if there is less than k data for the line, we keep all the data
-            # between equal values, the dimensions of lowest index are kept (indices_row is sorted)
-            if(k < len(data_row)):
-                ind_sort = top_k_indices(data_row, k)
-
-                data = concatenate((data_row[ind_sort], data))
-                rows = concatenate((repeat(i_row,k), rows))
-                cols = concatenate((indices_row[ind_sort],cols))
-    
-            else:
-                data = concatenate((data_row, data))
-                rows = concatenate((repeat(i_row,len(data_row)), rows))
-                cols = concatenate((indices_row,cols))
-                
-        new_vec = csr_matrix((data, (rows, cols)), shape=m_shape)
-        
+        # Vectorized top-k per row: rows sorted by decreasing value, then increasing column (ties, #161)
+        vectors = self.vectors.tocsr()
+        if not vectors.has_sorted_indices:
+            vectors = vectors.copy()
+            vectors.sort_indices()
+        n_rows = vectors.shape[0]
+        row_of = _np.repeat(_np.arange(n_rows), _np.diff(vectors.indptr))
+        order = _np.lexsort((vectors.indices, -vectors.data, row_of))
+        rank = _np.empty(order.size, dtype=_np.intp)
+        rank[order] = _np.arange(order.size) - vectors.indptr[row_of[order]]
+        keep = rank < k  # rows with at most k values keep all of them
+        indptr = _np.concatenate(([0], _np.cumsum(_np.bincount(row_of[keep], minlength=n_rows))))
+        new_vec = csr_matrix((vectors.data[keep].astype(float), vectors.indices[keep], indptr),
+                             shape=vectors.shape)
         self.set_vectors(new_vec)
 
     def binarize(self):
@@ -1204,8 +1197,15 @@ class SINrVectors(object):
         :rtype: int
         """
         
-        d = self.vectors.getcol(dim)
-        return d.nnz
+        return int(self.dim_nnz_counts()[dim])
+
+    def dim_nnz_counts(self):
+        """Count the number of non zero values in every dimension.
+
+        :return: the number of non zero values of each dimension
+        :rtype: numpy.ndarray
+        """
+        return _np.diff(self._csc_vectors().indptr)
     
     def obj_nnz_count(self, obj):
         """ Count the number of non zero values in a word vector.
@@ -1229,38 +1229,37 @@ class SINrVectors(object):
         
         """
         
-        if threshold_min != None or threshold_max != None:
-            dims = self.get_number_of_dimensions()
-            
-            indexes = list()
+        if threshold_min is not None or threshold_max is not None:
+            nnz = self.dim_nnz_counts()
+            keep = _np.ones(nnz.size, dtype=bool)
+            if threshold_min is not None:
+                keep &= nnz >= threshold_min
+            if threshold_max is not None:
+                keep &= nnz <= threshold_max
+            kept = _np.flatnonzero(keep)
+            n_dims = nnz.size
 
-            for dim in tqdm(range(dims)):
-                if threshold_min != None:
-                    if self.dim_nnz_count(dim) < threshold_min:
-                        indexes.append(dim)
-                if threshold_max != None:
-                    if self.dim_nnz_count(dim) > threshold_max:
-                        indexes.append(dim)
+            # Remove dimensions from the matrix of embeddings, without densifying it
+            vectors = csr_matrix(self._csc_vectors()[:, kept])
+            vectors.eliminate_zeros()
+            vectors.sort_indices()
+            self.set_vectors(vectors)
+            # The NP matrix, when it has the same dimensions, stays aligned with the vectors
+            if self.np is not None and getattr(self.np, "shape", (None, None))[1] == n_dims:
+                self.np = csr_matrix(csc_matrix(self.np)[:, kept])
 
-            # Remove dimensions from the matrix of embeddings
-            self.set_vectors(csr_matrix(delete(self.vectors.toarray(), indexes, axis=1)))
-
-            # Remove communities from communities sets
-            self.communities_sets = delete(self.communities_sets, indexes, axis=0)
+            # Remove communities from communities sets (a numpy array of sets, as numpy.delete returned before)
+            communities_sets = _np.empty(len(kept), dtype=object)
+            for i, d in enumerate(kept):
+                communities_sets[i] = self.communities_sets[d]
+            self.communities_sets = communities_sets
 
             # Update of the community membership for each word of the vocabulary
-            self.community_membership = list()
-            for w in range(shape(self.vocab)[0]):
-                found = 0
-                #print(type(self.communities_sets))
-                for i, com in enumerate(self.communities_sets):
-                    #print(com)
-                    if w in com:
-                        self.community_membership.append(i)
-                        found = 1
-                if not found:
-                    self.community_membership.append(-1)
-    
+            membership = _np.full(self.vectors.shape[0], -1, dtype=int)
+            for i, com in enumerate(self.communities_sets):
+                membership[list(com)] = i
+            self.community_membership = membership.tolist()
+
     def dim_nnz_thresholds(self, step = 100, diff_tol = 0.005):
         """Give the minimal and the maximal number of non zero values to have for a dimension to be kept and not lower the model's similarity. Taking into account the datasets MEN, WS353, SCWS and SimLex-999.
         
@@ -1463,9 +1462,9 @@ class SINrVectors(object):
         :returns: the vector
 
         """
-        vector = asarray(self.vectors.getrow(idx).todense()).flatten() if row else asarray(
-            self.vectors.getcol(idx).todense()).flatten()
-        return vector
+        if not row:
+            return self._get_column(idx)
+        return asarray(self.vectors.getrow(idx).todense()).flatten()
     
     def cosine_sim(self, obj1, obj2):
         """Return cosine similarity between specified item of the model
@@ -1872,10 +1871,7 @@ class SINrVectors(object):
         :rtype: np.ndarray
 
         """
-        index = self._get_index(obj)
-        vector = asarray(self.vectors.getrow(index).todense()).flatten() if row else asarray(
-            self.vectors.getcol(index).todense()).flatten()
-        return vector
+        return self._get_vector(self._get_index(obj), row)
     
     def light_model_save(self):
         """Save a minimal version of the model that is readable as a `dict` for evaluation on `word-embeddings-benchmark`
