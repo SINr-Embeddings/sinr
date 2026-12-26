@@ -21,11 +21,19 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - uses: pre-commit/action@v3.0.1  # ruff, codespell and file checks, see .pre-commit-config.yaml
+      # ruff, codespell and file checks, see .pre-commit-config.yaml (pre-commit/action still runs on Node.js 20)
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+      - name: Run pre-commit
+        run: |
+          python -m pip install pre-commit
+          pre-commit run --all-files --show-diff-on-failure --color always
       - name: Check the package builds and its README renders on PyPI
         run: |
           python -m pip install build twine
@@ -41,29 +49,34 @@ jobs:
       matrix:
         os: [ ubuntu-latest ]
         python-version: [ "3.10", "3.11", "3.12", "3.13" ]
-        # macOS: macos-26 (networkit 11.2.2 has macOS wheels for macOS 26 ARM only), named rather than macos-latest
+        # macOS: macos-26 (networkit 11.2.2+ has macOS wheels for macOS 26 ARM only), named rather than macos-latest
         # so that it does not move with GitHub's migrations. Its runners are often not acquired within 15 minutes:
-        # one macOS job per pull request, both versions on pushes, weekly and on demand.
+        # one macOS job per pull request; on pushes, weekly and on demand, also macos-15, which gets an older networkit
+        # wheel (--only-binary networkit, as the README advises for macOS before 26).
         include: >-
           ${{ fromJSON(github.event_name == 'pull_request' && '[
             {"os": "macos-26", "python-version": "3.13"},
             {"os": "windows-latest", "python-version": "3.10"},
             {"os": "windows-latest", "python-version": "3.13"}]' || '[
-            {"os": "macos-26", "python-version": "3.10"},
+            {"os": "macos-15", "python-version": "3.10"},
             {"os": "macos-26", "python-version": "3.13"},
             {"os": "windows-latest", "python-version": "3.10"},
             {"os": "windows-latest", "python-version": "3.13"}]') }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: pyproject.toml
       - name: Install
+        shell: bash
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[all,dev]"
+          # On macOS, networkit as a wheel only, as the README advises: recent versions have wheels for macOS 26 only
+          # and fail to build without libomp, so that macOS 15 gets the latest version with a wheel
+          if [ "$RUNNER_OS" = "macOS" ]; then only_binary="--only-binary networkit"; fi
+          pip install $only_binary -e ".[all,dev]"
       - name: Install the spaCy model used by the preprocessing tests
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         run: python -m spacy download en_core_web_sm
@@ -76,11 +89,11 @@ jobs:
     # Lower bounds of pyproject.toml, so that they stay true. Latest versions are covered by the matrix above.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - name: Install the minimal versions
         run: |
           uv venv
@@ -93,8 +106,8 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install

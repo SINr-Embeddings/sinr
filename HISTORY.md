@@ -9,6 +9,8 @@ Windows with Python 3.10 to 3.13.
 
 - **Python 3.10 or later** and **networkit 11.0 or later** are required (Python 3.9 and networkit 9 are no longer
   supported).
+- **On macOS before 26**, install with `pip install --only-binary networkit sinr`: networkit 11.2.2 and later have
+  macOS wheels for macOS 26 only, and fail to build from source without `libomp`.
 - **The optional features have their own extras.** `pip install sinr` installs the core (graph, co-occurrence,
   PMI, embeddings, interpretability). Add the extras you need:
 
