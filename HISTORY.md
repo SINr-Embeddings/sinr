@@ -67,6 +67,8 @@ Windows with Python 3.10 to 3.13.
 
 Measured on a sample of OANC, compared with 1.4.2 (see `benchmarks/README.md`):
 
+- `extract_text`: 14 s and 261 MB instead of 68 s and 3.5 GB for a 733 MB VRT file, as the corpus is read line by
+  line and each distinct word is stored once (#167).
 - Co-occurrence matrix: 1.6 to 2.1 times faster, in NumPy instead of Cython (#148).
 - Installation in a new virtual environment: 8 s and 345 MB for the core instead of 40 s and 1.5 GB, with no
   compilation (#150).
