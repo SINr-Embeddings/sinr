@@ -18,6 +18,7 @@ from pathlib import Path
 from joblib import Parallel, delayed
 
 from .._optional import LazyModule
+from .._ranking import top_k_indices
 
 pd = LazyModule("pandas", "eval")
 xgb = LazyModule("xgboost", "eval")
@@ -465,7 +466,7 @@ def best_predicted_word_k(sinr_vec, word_a, word_b, word_c, k=1):
         for idx in excluded_indices:
             similarities[idx] = -np.inf
         
-        top_indices = np.argsort(similarities)[-k:][::-1]
+        top_indices = top_k_indices(similarities, k)
         predicted_words = [sinr_vec.vocab[i] for i in top_indices]
         return predicted_words
     else:
@@ -827,7 +828,7 @@ def compute_analogy_sparse_normalized(sinr_vec, word_a, word_b, word_c, n=100):
 
         #Sparsification: keep only the n highest values
         sparse_vector = np.zeros_like(result_vector)
-        top_indices = np.argsort(result_vector)[-n:]
+        top_indices = top_k_indices(result_vector, n)
         sparse_vector[top_indices] = result_vector[top_indices]
 
         #Normalization: ensure the sum is 1
