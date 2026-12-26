@@ -121,12 +121,27 @@ To compare the speed and the outputs of two versions, see ``benchmarks/README.md
 Deploying
 ---------
 
-A reminder for the maintainers on how to deploy.
-Make sure all your changes are committed (including an entry in HISTORY.rst).
-Then run::
+A reminder for the maintainers on how to release. Releases are built and published by
+``.github/workflows/deploy.yml`` with PyPI trusted publishing: no token is stored in the repository.
 
-$ bump2version patch # possible: major / minor / patch
-$ git push
-$ git push --tags
+Once, before the first release with this workflow:
 
-Travis will then deploy to PyPI if tests pass.
+* on https://pypi.org and https://test.pypi.org, in the settings of the ``sinr`` project, add a trusted publisher:
+  owner ``SINr-Embeddings``, repository ``sinr``, workflow ``deploy.yml``, environment ``pypi`` (on PyPI) or
+  ``testpypi`` (on TestPyPI);
+* on GitHub, in Settings > Environments, create the environments ``pypi`` and ``testpypi`` (adding required
+  reviewers to ``pypi`` makes each release wait for a maintainer's approval).
+
+For each release, from ``main`` once ``dev`` is merged and the CI passes:
+
+1. Release candidate: set ``__version__ = "X.Y.Zrc1"`` in ``sinr/__init__.py``, commit, push, then create a GitHub
+   release marked as pre-release with the tag ``vX.Y.Zrc1``. The workflow publishes it on TestPyPI only and runs the
+   tests against the published package on Linux, macOS and Windows. To try it::
+
+    $ pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ "sinr[all]==X.Y.Zrc1"
+
+2. Release: set ``__version__ = "X.Y.Z"`` and the date of the release in ``HISTORY.md``, commit, push, then create a
+   GitHub release with the tag ``vX.Y.Z``, using the ``HISTORY.md`` entry as release notes. The workflow publishes it
+   on TestPyPI, tests it, publishes it on PyPI and attaches the wheel and the sdist to the GitHub release.
+
+The workflow checks that the tag matches ``__version__``: a release whose tag differs fails before publishing.

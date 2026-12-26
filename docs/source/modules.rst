@@ -7,4 +7,3 @@ SINr Embeddings
 
    sinr
    sinr.text
-   sinr.tests

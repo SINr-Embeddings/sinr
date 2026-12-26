@@ -5,6 +5,8 @@ name: Deploy to PyPI
 # with the environments "testpypi" and "pypi".
 # - a pre-release (e.g. v1.5.0rc1) is published on TestPyPI only;
 # - a release is published on TestPyPI, then on PyPI.
+# In both cases the package installed from TestPyPI is tested on Linux, macOS and Windows; PyPI waits for these tests.
+# The release procedure is described in CONTRIBUTING.rst.
 
 on:
   release:
@@ -21,8 +23,9 @@ jobs:
           python-version: "3.12"
       - name: Build
         run: |
-          python -m pip install build
+          python -m pip install build twine
           python -m build
+          twine check --strict dist/*  # PyPI refuses a README that does not render
       - name: Check the version matches the tag
         if: github.event_name == 'release'
         run: |
@@ -46,9 +49,42 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
+          skip-existing: true  # a version already uploaded by a manual run must not block the release
+
+  testpypi-install:
+    # Install the published package (not the checkout) and run the tests against it.
+    needs: testpypi
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest, windows-latest ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Install from TestPyPI
+        shell: bash
+        run: |
+          version=$(ls dist/*.whl | sed -E 's|dist/sinr-(.*)-py3-none-any.whl|\1|')
+          rm -rf sinr dist  # tests must import the installed package
+          # Only sinr comes from TestPyPI; its dependencies come from PyPI, where their names cannot be squatted.
+          for attempt in 1 2 3 4 5; do  # the new version can take a few minutes to appear on the index
+            pip download --no-deps -d testpypi --index-url https://test.pypi.org/simple/ "sinr==${version}" && break
+            sleep 60
+          done
+          pip install "$(ls testpypi/*.whl)[all]" pytest
+          python -c "import sinr, sys; print(sinr.__version__, sinr.__file__); assert sinr.__version__ == '${version}'"
+      - name: Test
+        run: pytest -m "not network" -ra
 
   pypi:
-    needs: testpypi
+    needs: testpypi-install
     if: github.event_name == 'release' && !github.event.release.prerelease
     runs-on: ubuntu-latest
     environment: pypi
