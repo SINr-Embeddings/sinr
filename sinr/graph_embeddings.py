@@ -323,51 +323,53 @@ class SINr(object):
                 new_ids[w] = last_id
     
         _ensure_nodes(self.cooc_graph, new_ids.values())
-        print(f"{len(new_ids)} OOV words added.")
+        logger.info(f"{len(new_ids)} OOV words added.")
         return new_ids
 
 
-    def add_edges_from_sentences(self, sentences, new_ids, window_size=10, min_cooccurrence=1):
+    def add_edges_from_sentences(self, sentences, new_ids, window_size=10, min_cooccurrence=1, tokenizer=None):
         """
-        Adds co-occurrence edges between OOV words and context words from given sentences.
-    
+        Adds co-occurrence edges between OOV words and context words from given sentences, with the convention of
+        `sinr.text.cooccurrence`: two different words of the vocabulary within `window_size` words in the same
+        sentence, at least one of them OOV, add 2 to the weight of their edge (words missing from the vocabulary are
+        ignored but count in the distances).
+
         Parameters:
-            sentences (Iterable[str]): List of sentences.
+            sentences (Iterable[str] or Iterable[list[str]]): sentences, either already tokenized (lists of words,
+                for instance from `sinr.text.preprocess.extract_text`, so that words match the vocabulary of the
+                model) or strings, split by `tokenizer`.
             new_ids (dict): Mapping of OOV words to their node IDs.
             window_size (int): Context window size.
-            min_cooccurrence (int): Minimum co-occurrence count for an edge.
-    
+            min_cooccurrence (int): Minimum number of co-occurrences for an edge.
+            tokenizer (callable): splits a sentence given as a string into words. Default: lowercase, then words of
+                letters, digits, "_" and "-" (accented letters included).
+
         Returns:
             None
         """
-        print(f"Adding edges for OOVs from sentences (window={window_size})...")
+        if tokenizer is None:
+            def tokenizer(sentence):
+                return re.findall(r'\b[\w\-]+\b', sentence.lower())
+        logger.info(f"Adding edges for OOVs from sentences (window={window_size})...")
         G = self.cooc_graph
         wrd_to_id = self.wrd_to_idx
-        edge_counter = defaultdict(int)
-    
+        oov_ids = set(new_ids.values())
+        cooccurrences = defaultdict(int)
+
         for sentence in tqdm(sentences, desc="Scanning sentences"):
-            words = [w for w in re.findall(r'\b[\w\-]+\b', sentence.lower()) if w.isascii()]
-    
-            for i, center_word in enumerate(words):
-                if center_word not in new_ids:
+            words = tokenizer(sentence) if isinstance(sentence, str) else sentence
+            ids = [wrd_to_id.get(w, -1) for w in words]
+            for i, left in enumerate(ids):
+                if left < 0:
                     continue
-    
-                center_id = new_ids[center_word]
-                context = words[max(0, i - window_size): i] + words[i+1: i + window_size + 1]
-    
-                for ctx in context:
-                    if ctx in wrd_to_id and ctx != center_word:
-                        ctx_id = wrd_to_id[ctx]
-                        pair = tuple(sorted((center_id, ctx_id)))
-                        edge_counter[pair] += 1
-    
-        filtered_edges = {
-            pair: weight for pair, weight in edge_counter.items()
-            if weight >= min_cooccurrence
-        }
-    
-        print(f"{len(edge_counter)} edges found, {len(filtered_edges)} after filtering (threshold={min_cooccurrence})")
-    
+                for right in ids[i + 1: i + window_size + 1]:
+                    if right >= 0 and right != left and (left in oov_ids or right in oov_ids):
+                        cooccurrences[(min(left, right), max(left, right))] += 1
+
+        filtered_edges = {pair: 2.0 * count for pair, count in cooccurrences.items() if count >= min_cooccurrence}
+        logger.info(f"{len(cooccurrences)} edges found, {len(filtered_edges)} after filtering "
+                    f"(threshold={min_cooccurrence})")
+
         added = 0
         for (u, v), weight in filtered_edges.items():
             if not G.hasEdge(u, v):
@@ -375,9 +377,8 @@ class SINr(object):
                 added += 1
             else:
                 G.setWeight(u, v, G.weight(u, v) + weight)
-    
-        print(f"{added} edges added to the graph.")
-    
+
+        logger.info(f"{added} edges added to the graph.")
 
 
 def _ensure_nodes(graph, ids):
