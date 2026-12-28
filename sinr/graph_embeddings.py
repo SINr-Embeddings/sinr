@@ -17,7 +17,7 @@ from itertools import combinations
 
 from . import strategy_loader
 from .logger import logger
-from .nfm import get_nfm_embeddings
+from .nfm import extract_nfm, np_from_nr, merge_nfm
 from ._ranking import top_k_indices, bottom_k_indices, top_k_indices_rows
 import re
 from tqdm import tqdm
@@ -174,13 +174,18 @@ class SINr(object):
         # Compating the community ids
         self.communities.compact()
 
-    def extract_embeddings(self, communities=None):
+    def extract_embeddings(self, communities=None, compute_np=False, merge=False):
         """Extract the embeddings based on the graph and the partition in communities previously detected.
 
         :param communities: Community structures (Default value = None)
         :type communities: networkit.Partition
+        :param compute_np: also compute the node predominance (NP) now; otherwise it is computed by the first call to
+            `get_np` (Default value = False)
+        :type compute_np: bool
+        :param merge: also compute NFM, the NP and NR matrices side by side; otherwise it is computed by the first
+            call to `get_nfm` (Default value = False)
+        :type merge: bool
 
-        
         """
         logger.info("Extracting embeddings.")
 
@@ -188,10 +193,13 @@ class SINr(object):
             self.communities = communities
 
         logger.info("Applying NFM.")
-        np, nr, nfm = get_nfm_embeddings(self.cooc_graph, self.communities.getVector(), self.n_jobs)
-        self.np = np
-        self.nr = nr
+        node_pred, node_recall, nfm, degrees = extract_nfm(self.cooc_graph, self.communities.getVector(),
+                                                           compute_np=compute_np, merge=merge)
+        self.np = node_pred
+        self.nr = node_recall
         self.nfm = nfm
+        # Weighted degrees, to compute NP from NR on demand
+        self._extracted_degrees = degrees
         logger.info("NFM successfully applied.")
         logger.info("Finished extracting embeddings.")
 
@@ -259,18 +267,22 @@ class SINr(object):
             return self.nr
 
     def get_np(self):
-        """Return the NP matrix. """
+        """Return the NP matrix, computed on the first call if `extract_embeddings` did not compute it. """
         if self.np is None:
-            raise NoEmbeddingExtractedException
-        else:
-            return self.np
+            degrees = getattr(self, "_extracted_degrees", None)
+            if self.nr is None or degrees is None:
+                raise NoEmbeddingExtractedException
+            self.np = np_from_nr(self.nr, degrees)
+        return self.np
 
     def get_nfm(self):
-        """Return the NFM matrix. """
+        """Return the NFM matrix (NP and NR side by side), computed on the first call if `extract_embeddings` did not
+        compute it. """
         if self.nfm is None:
-            raise NoEmbeddingExtractedException
-        else:
-            return self.nfm
+            if self.nr is None:
+                raise NoEmbeddingExtractedException
+            self.nfm = merge_nfm(self.get_np(), self.nr)
+        return self.nfm
 
     def get_vocabulary(self):
         """Return the vocabulary. """

@@ -9,6 +9,10 @@ Windows with Python 3.10 to 3.13.
 
 - **Python 3.10 or later** and **networkit 11.0 or later** are required (Python 3.9 and networkit 9 are no longer
   supported).
+- **`SINr.extract_embeddings` no longer computes NP by default** (`compute_np=False`): `get_np()`, `with_np()` and
+  `OnlyGraphModelBuilder` compute it on first use, from NR and the weighted degrees (same values up to rounding,
+  2.5e-15 at most). Pass `compute_np=True` to compute it with NR as before; read NP with `get_np()`, not the `np`
+  attribute, which stays `None` until then (#175).
 - **On macOS before 26**, install with `pip install --only-binary networkit sinr`: networkit 11.2.2 and later have
   macOS wheels for macOS 26 only, and fail to build from source without `libomp`.
 - **The optional features have their own extras.** `pip install sinr` installs the core (graph, co-occurrence,
@@ -61,6 +65,9 @@ Windows with Python 3.10 to 3.13.
   so that `extract_text` failed on UTF-8 corpora (#160).
 - `remove_communities_dim_nnz` now filters the NP matrix too, which stayed with all its dimensions and was no longer
   aligned with the vectors (#165).
+- `SINr.extract_embeddings` passed `n_jobs` as the `compute_np` argument of the NFM computation, so that NFM (NP and
+  NR side by side) could not be computed and `with_embeddings_nfm()` always raised `NoEmbeddingExtractedException`.
+  `extract_embeddings(merge=True)` computes it, and `get_nfm()` computes it on first use (#175).
 - `SINrVectors.get_value_dim_per_word` returned `True` instead of the value of the word on the dimension; it is now
   a deprecated alias of `get_value_obj_dim`, which reads the value without densifying the row (#173).
 - `SINr._transfert_communities_labels` no longer has a `refine` parameter: `refine=True` called a method that does
