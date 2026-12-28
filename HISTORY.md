@@ -65,6 +65,10 @@ Windows with Python 3.10 to 3.13.
   so that `extract_text` failed on UTF-8 corpora (#160).
 - `remove_communities_dim_nnz` now filters the NP matrix too, which stayed with all its dimensions and was no longer
   aligned with the vectors (#165).
+- `SINr.add_edges_from_sentences` dropped every word with a non-ASCII character (`été`, `société`), and added
+  weights at another scale than the co-occurrence matrix: 1 per co-occurrence with an OOV word instead of 2. It now
+  keeps accented words, accepts tokenized sentences (lists of words, as `extract_text` returns them) or a
+  `tokenizer`, and adds the weights `sinr.text.cooccurrence` would give; it logs instead of printing (#177).
 - `SINr.extract_embeddings` passed `n_jobs` as the `compute_np` argument of the NFM computation, so that NFM (NP and
   NR side by side) could not be computed and `with_embeddings_nfm()` always raised `NoEmbeddingExtractedException`.
   `extract_embeddings(merge=True)` computes it, and `get_nfm()` computes it on first use (#175).
