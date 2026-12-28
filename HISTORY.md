@@ -61,6 +61,8 @@ Windows with Python 3.10 to 3.13.
   so that `extract_text` failed on UTF-8 corpora (#160).
 - `remove_communities_dim_nnz` now filters the NP matrix too, which stayed with all its dimensions and was no longer
   aligned with the vectors (#165).
+- `SINr._transfert_communities_labels` no longer has a `refine` parameter: `refine=True` called a method that does
+  not exist and raised `AttributeError` (#171).
 - Bugs found by static analysis (#155): an error that was never raised in `fetch_SimLex`, a comparison with NaN that
   was always true in `dim_nnz_thresholds`, mutable default arguments in `vectorizer`, `clf_score` and
   `extract_text`, an invalid escape sequence in `fetch_analogy`.
