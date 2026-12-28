@@ -147,15 +147,14 @@ class SINr(object):
         """Returns the size of the vocabulary."""
         return len(self.idx_to_wrd)
 
-    def _transfert_communities_labels(self, community_labels, refine=False):
+    def _transfert_communities_labels(self, community_labels):
         """Transfer communities computed on one graph to another, used mainly with co-occurence graphs.
 
         :param community_labels: a list of communities described by sets of labels describing the nodes
-        :typev community_labels: list[set[str]]
-        :param refine:  (Default value = False)
-        :type refine: bool
+        :type community_labels: list[set[str]]
         :returns: Initializes a partition where nodes are all singletons. Then, when communities in parameters contain labels
-        that are in the graph at hand, these communities are transferred.
+        that are in the graph at hand, these communities are transferred. Nodes whose label is in no community, or alone
+        of their community in the graph at hand, stay singletons.
 
         """
         self.communities = Partition(self.size_of_voc())
@@ -174,8 +173,6 @@ class SINr(object):
                     self.communities.moveToSubset(subset_id, new_com[idx])
         # Compating the community ids
         self.communities.compact()
-        if refine:
-            self._refine_transfered_communities()
 
     def extract_embeddings(self, communities=None):
         """Extract the embeddings based on the graph and the partition in communities previously detected.

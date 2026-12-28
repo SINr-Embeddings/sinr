@@ -121,3 +121,18 @@ def test_graph_from_matrix_has_one_node_per_word():
     graph = get_graph_from_matrix(matrix)
     assert graph.numberOfNodes() == graph.upperNodeIdBound() == 7
     assert graph.numberOfEdges() == 2 and graph.weight(3, 5) == 1.0 and graph.weight(0, 1) == 2.0
+
+
+def test_transfer_communities_labels_without_refine():
+    """#171: the refine parameter, which called a method that does not exist, is removed."""
+    model = ge.SINr.load_from_graph(two_cliques_graph())
+    model.wrd_to_idx = {f"w{i}": i for i in range(10)}
+    with pytest.raises(TypeError):
+        model._transfert_communities_labels([], refine=True)
+    model._transfert_communities_labels([{"w0", "w1", "w2", "absent"}, {"w5"}, {"w7", "w8"}])
+    membership = model.communities.getVector()
+    assert membership[0] == membership[1] == membership[2]
+    assert membership[7] == membership[8] != membership[0]
+    # Words in no community, or alone of their community in this graph, stay singletons
+    others = [membership[i] for i in (3, 4, 5, 6, 9)]
+    assert len(set(others)) == 5 and not set(others) & {membership[0], membership[7]}
