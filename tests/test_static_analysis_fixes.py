@@ -39,3 +39,22 @@ def test_clf_score_without_params():
     clf = DummyClassifier(strategy="constant", constant=1).fit([[0], [1]], [0, 1])
     assert ev.clf_score(clf, [[0], [1]], [1, 1]) == 1.0
     assert ev.clf_score(clf, [[0], [1]], [0, 1], scoring="f1", params={"pos_label": 1}) == pytest.approx(2 / 3)
+
+
+def test_get_value_dim_per_word_returns_the_value():
+    """#173: get_value_dim_per_word returned True (the marker of with_value), now the value, with a deprecation."""
+    import scipy.sparse as sp
+    import sinr.graph_embeddings as ge
+
+    matrix = sp.random(6, 4, density=0.5, format="csr", random_state=0)
+    vectors = ge.SINrVectors("toy")
+    vectors.set_vocabulary([f"w{i}" for i in range(6)])
+    vectors.set_vectors(matrix)
+    dense = matrix.toarray()
+    for word in range(6):
+        for dim in range(4):
+            assert vectors.get_value_obj_dim(f"w{word}", dim) == dense[word, dim]
+            assert vectors.get_value_obj_dim(word, dim) == dense[word, dim]
+            with pytest.warns(DeprecationWarning):
+                assert vectors.get_value_dim_per_word(f"w{word}", dim) == dense[word, dim]
+    assert vectors.get_value_obj_dim("w1", -1) == dense[1, -1]

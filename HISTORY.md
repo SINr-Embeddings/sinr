@@ -61,6 +61,8 @@ Windows with Python 3.10 to 3.13.
   so that `extract_text` failed on UTF-8 corpora (#160).
 - `remove_communities_dim_nnz` now filters the NP matrix too, which stayed with all its dimensions and was no longer
   aligned with the vectors (#165).
+- `SINrVectors.get_value_dim_per_word` returned `True` instead of the value of the word on the dimension; it is now
+  a deprecated alias of `get_value_obj_dim`, which reads the value without densifying the row (#173).
 - `SINr._transfert_communities_labels` no longer has a `refine` parameter: `refine=True` called a method that does
   not exist and raised `AttributeError` (#171).
 - Bugs found by static analysis (#155): an error that was never raised in `fetch_SimLex`, a comparison with NaN that
