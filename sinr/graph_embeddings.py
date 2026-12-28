@@ -966,10 +966,12 @@ class SINrVectors(object):
         :type dim_index: int
         :returns: the value for a given vector on a given dimension
 
+        .. deprecated:: 1.5.0
+           It returned ``True`` instead of the value; use :meth:`get_value_obj_dim`, which it now calls.
         """
-        dict_in_dim = InterpretableDimension(dim_index,"descriptors").with_value().get_dict()
-        value = dict_in_dim["value"]
-        return value
+        warnings.warn("get_value_dim_per_word is deprecated and will be removed; use get_value_obj_dim(obj, dim)",
+                      DeprecationWarning, stacklevel=2)
+        return self.get_value_obj_dim(obj, dim_index)
      
     def get_nnv(self):
         """Get the number of null-vetors in the embedding matrix.
@@ -1558,9 +1560,8 @@ class SINrVectors(object):
         :returns: The value of `obj` at dimension `dim`
         :rtype: float
         """
-        index = self._get_index(obj)
-        vector = self._get_vector(index)
-        return vector[dim]
+        # Read in the sparse matrix, without densifying the row
+        return self.vectors[self._get_index(obj), dim]
 
     # Using communities to describe dimensions
     def get_dimension_descriptors(self, obj, topk=-1):
