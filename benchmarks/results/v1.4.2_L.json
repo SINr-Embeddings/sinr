@@ -1,0 +1,108 @@
+{
+  "label": "v1.4.2",
+  "scale": "L",
+  "data": {
+    "vrt_mb": 706.1,
+    "sentences": 523201,
+    "tokens": 4147126,
+    "vocabulary": 16275,
+    "pmi_edges": 3800867,
+    "graph_nodes": 16275,
+    "communities": 3435,
+    "corpus": "BNC",
+    "step": 8,
+    "min_freq": 20,
+    "window": 5,
+    "gamma": 30,
+    "sparsify_k": 50,
+    "dim_nnz_min": 50
+  },
+  "versions": {
+    "python": "3.11.18",
+    "machine": "x86_64",
+    "cpus": 8,
+    "sinr": "v1.4.2",
+    "numpy": "1.26.4",
+    "scipy": "1.14.1",
+    "sklearn": "1.5.2",
+    "networkit": "11.0.1"
+  },
+  "date": "2026-12-23 13:01",
+  "stages": {
+    "extract_text": {
+      "seconds": 66.654,
+      "peak_mb": 2275.9,
+      "runs": 1
+    },
+    "cooccurrence": {
+      "seconds": 2.957,
+      "peak_mb": 176.8,
+      "runs": 1
+    },
+    "pmi_filter": {
+      "seconds": 0.979,
+      "peak_mb": 959.4,
+      "runs": 1
+    },
+    "graph": {
+      "seconds": 1.339,
+      "peak_mb": 339.2,
+      "runs": 1
+    },
+    "louvain": {
+      "seconds": 0.329,
+      "peak_mb": 0.7,
+      "runs": 1
+    },
+    "nfm": {
+      "seconds": 9.076,
+      "peak_mb": 562.3,
+      "runs": 1
+    },
+    "build_vectors": {
+      "seconds": 0.017,
+      "peak_mb": 46.9,
+      "runs": 1
+    },
+    "most_similar": {
+      "seconds": 67.46,
+      "peak_mb": 285.2,
+      "runs": 1
+    },
+    "stereotypes": {
+      "seconds": 42.964,
+      "peak_mb": 0.4,
+      "runs": 1
+    },
+    "eval_similarity": {
+      "seconds": 0.962,
+      "peak_mb": 96.0,
+      "runs": 1
+    },
+    "sparsify": {
+      "seconds": 14.247,
+      "peak_mb": 6.2,
+      "runs": 1
+    },
+    "dim_filter": {
+      "seconds": 50.019,
+      "peak_mb": 852.9,
+      "runs": 1
+    },
+    "dist_ratio": {
+      "seconds": 149.867,
+      "peak_mb": 0.6,
+      "runs": 1
+    },
+    "transfer": {
+      "seconds": 12.375,
+      "peak_mb": 1149.1,
+      "runs": 1
+    },
+    "varnn": {
+      "seconds": 1575.864,
+      "peak_mb": 27.2,
+      "runs": 1
+    }
+  }
+}

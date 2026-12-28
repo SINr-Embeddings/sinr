@@ -1,0 +1,108 @@
+{
+  "label": "v1.4.2",
+  "scale": "M",
+  "data": {
+    "vrt_mb": 733.3,
+    "sentences": 960001,
+    "tokens": 4087026,
+    "vocabulary": 17365,
+    "pmi_edges": 2632460,
+    "graph_nodes": 17365,
+    "communities": 1445,
+    "corpus": "OANC",
+    "step": 1,
+    "min_freq": 20,
+    "window": 5,
+    "gamma": 10,
+    "sparsify_k": 50,
+    "dim_nnz_min": 50
+  },
+  "versions": {
+    "python": "3.11.18",
+    "machine": "x86_64",
+    "cpus": 8,
+    "sinr": "v1.4.2",
+    "numpy": "1.26.4",
+    "scipy": "1.14.1",
+    "sklearn": "1.5.2",
+    "networkit": "11.0.1"
+  },
+  "date": "2026-12-23 12:40",
+  "stages": {
+    "extract_text": {
+      "seconds": 76.339,
+      "peak_mb": 3495.4,
+      "runs": 1
+    },
+    "cooccurrence": {
+      "seconds": 1.77,
+      "peak_mb": 110.4,
+      "runs": 1
+    },
+    "pmi_filter": {
+      "seconds": 0.662,
+      "peak_mb": 635.5,
+      "runs": 1
+    },
+    "graph": {
+      "seconds": 0.934,
+      "peak_mb": 238.2,
+      "runs": 1
+    },
+    "louvain": {
+      "seconds": 0.177,
+      "peak_mb": 0.8,
+      "runs": 1
+    },
+    "nfm": {
+      "seconds": 6.523,
+      "peak_mb": 392.2,
+      "runs": 1
+    },
+    "build_vectors": {
+      "seconds": 0.008,
+      "peak_mb": 0.0,
+      "runs": 1
+    },
+    "most_similar": {
+      "seconds": 36.92,
+      "peak_mb": 158.1,
+      "runs": 1
+    },
+    "stereotypes": {
+      "seconds": 26.11,
+      "peak_mb": 0.5,
+      "runs": 1
+    },
+    "eval_similarity": {
+      "seconds": 0.959,
+      "peak_mb": 3.1,
+      "runs": 1
+    },
+    "sparsify": {
+      "seconds": 15.688,
+      "peak_mb": 5.2,
+      "runs": 1
+    },
+    "dim_filter": {
+      "seconds": 13.104,
+      "peak_mb": 382.8,
+      "runs": 1
+    },
+    "dist_ratio": {
+      "seconds": 36.74,
+      "peak_mb": 0.7,
+      "runs": 1
+    },
+    "transfer": {
+      "seconds": 6.831,
+      "peak_mb": 555.2,
+      "runs": 1
+    },
+    "varnn": {
+      "seconds": 823.193,
+      "peak_mb": 21.0,
+      "runs": 1
+    }
+  }
+}
