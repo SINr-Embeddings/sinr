@@ -136,3 +136,47 @@ def test_transfer_communities_labels_without_refine():
     # Words in no community, or alone of their community in this graph, stay singletons
     others = [membership[i] for i in (3, 4, 5, 6, 9)]
     assert len(set(others)) == 5 and not set(others) & {membership[0], membership[7]}
+
+
+def assert_same_sparse(a, b):
+    import numpy as np
+    import scipy.sparse as sp
+    a, b = sp.csr_matrix(a), sp.csr_matrix(b)
+    a.sort_indices(); b.sort_indices()
+    np.testing.assert_array_equal(a.indptr, b.indptr)
+    np.testing.assert_array_equal(a.indices, b.indices)
+    np.testing.assert_allclose(a.data, b.data, rtol=1e-12, atol=0)
+
+
+def _extracted(**kwargs):
+    model = ge.SINr.load_from_graph(two_cliques_graph())
+    model.extract_embeddings(model.detect_communities(gamma=1, par="none", inspect=False), **kwargs)
+    return model
+
+
+def test_extract_embeddings_computes_np_on_demand():
+    """#175: n_jobs was passed as compute_np; NP is now computed by default only when asked for."""
+    lazy, eager = _extracted(), _extracted(compute_np=True)
+    assert lazy.np is None and eager.np is not None
+    # Computed from NR and the degrees, without extracting the adjacency again: equal up to rounding
+    assert_same_sparse(lazy.get_np(), eager.get_np())
+    assert lazy.np is not None  # cached
+    model = ge.OnlyGraphModelBuilder(_extracted(), "graph").build()
+    assert_same_sparse(model.np, eager.get_np())
+
+
+def test_extract_embeddings_merge_gives_nfm():
+    merged, lazy = _extracted(merge=True), _extracted()
+    nr = merged.get_nr()
+    assert merged.nfm is not None and merged.nfm.shape == (nr.shape[0], 2 * nr.shape[1])
+    assert_same_sparse(merged.get_nfm(), lazy.get_nfm())
+    builder = ge.ModelBuilder(lazy, "nfm").with_embeddings_nfm()  # raised NoEmbeddingExtractedException before
+    assert builder.model.vectors.shape == (nr.shape[0], 2 * nr.shape[1])
+
+
+def test_get_np_before_extraction_raises():
+    model = ge.SINr.load_from_graph(two_cliques_graph())
+    with pytest.raises(ge.NoEmbeddingExtractedException):
+        model.get_np()
+    with pytest.raises(ge.NoEmbeddingExtractedException):
+        model.get_nfm()

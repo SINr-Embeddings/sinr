@@ -1,5 +1,5 @@
 import numpy as np
-from scipy.sparse import coo_matrix, hstack
+from scipy.sparse import coo_matrix, csr_matrix, hstack
 from sklearn.preprocessing import normalize
 import networkit as nk
 
@@ -21,11 +21,23 @@ def get_nfm_embeddings(G, vector, compute_np=False, merge=False):
     :rtype: tuple[Scipy.sparse.csr_matrix, Scipy.sparse.csr_matrix, Scipy.sparse.csr_matrix]
 
     """
+    return extract_nfm(G, vector, compute_np=compute_np, merge=merge)[:3]
+
+
+def extract_nfm(G, vector, compute_np=False, merge=False):
+    """As `get_nfm_embeddings`, and also return the weighted degree of each node, which gives NP from NR later
+    (`np_from_nr`) without extracting the adjacency matrix again, the longest step.
+
+    :returns: node predominance (or None), node recall, NFM (or None), weighted degrees
+    :rtype: tuple[Scipy.sparse.csr_matrix, Scipy.sparse.csr_matrix, Scipy.sparse.csr_matrix, numpy.ndarray]
+
+    """
     logger.info("Starting NFM")
     adjacency = nk.algebraic.adjacencyMatrix(G, matrixType='sparse')  # Extract the adjacency matrix of the graph
     membership_matrix = get_membership(vector)  # Word-Community membership matrix
 
     node_recall = compute_NR(adjacency, membership_matrix)
+    degrees = np.asarray(adjacency.sum(axis=1)).ravel()
 
     node_pred = None
     nfm = None
@@ -33,9 +45,32 @@ def get_nfm_embeddings(G, vector, compute_np=False, merge=False):
     if compute_np or merge:
         node_pred = compute_NP(adjacency, membership_matrix)
         if merge:
-            nfm = hstack([node_pred, node_recall])
+            nfm = merge_nfm(node_pred, node_recall)
 
-    return node_pred, node_recall, nfm
+    return node_pred, node_recall, nfm, degrees
+
+
+def np_from_nr(node_recall, degrees):
+    """Node predominance from node recall: NR[i, c] = w(i, c) / d(i) and NP[i, c] = w(i, c) / W(c), where w(i, c) is the
+    weight of the edges of node i towards community c, d(i) the weighted degree of i and W(c) = sum_i w(i, c).
+    Equal to `compute_NP` up to rounding.
+
+    :param node_recall: NR matrix
+    :type node_recall: Scipy.sparse.csr_matrix
+    :param degrees: weighted degree of each node
+    :type degrees: numpy.ndarray
+    :returns: NP matrix
+    :rtype: Scipy.sparse.csr_matrix
+
+    """
+    weights_to_communities = csr_matrix(node_recall.multiply(degrees[:, None]))  # w(i, c)
+    community_weights = np.asarray(weights_to_communities.sum(axis=0)).ravel()  # W(c)
+    return csr_matrix(weights_to_communities.multiply(np.reciprocal(community_weights)[None, :]))
+
+
+def merge_nfm(node_pred, node_recall):
+    """The NFM matrix: NP and NR side by side, as `get_nfm_embeddings` with `merge=True` returns it."""
+    return hstack([node_pred, node_recall])
 
 
 def compute_NR(adjacency, membership_matrix):
